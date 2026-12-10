@@ -1,0 +1,4 @@
+# Pinned development & reproducible build dependencies (core runtime has zero deps)
+pytest==7.4.4
+setuptools==83.0.0
+wheel==0.44.0

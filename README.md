@@ -95,6 +95,16 @@ python3 scripts/run_cli.py bench-local --models inkling-2-mini-mlx --curriculum 
 python3 scripts/run_cli.py bench-local --models inkling-2-mini-ollama --curriculum all
 ```
 
+## Reproducible Build & Verification
+
+Run the zero-network reproducible build script to execute all tests, verify byte-for-byte deterministic eval + gym outputs, build normalized wheel & source tarball artifacts twice with identical SHA-256 hashes (`SOURCE_DATE_EPOCH` + `PYTHONHASHSEED=0`), and smoke-test installing the wheel into an isolated virtualenv:
+
+```bash
+./scripts/build.sh
+```
+
+Pinned optional dependency lockfiles are provided in [`requirements-dev.txt`](requirements-dev.txt), [`requirements-mlx.txt`](requirements-mlx.txt), and [`requirements-inkling.txt`](requirements-inkling.txt).
+
 ## Architecture & Docs
 
 - [`docs/DESIGN.md`](docs/DESIGN.md) — Eval design principles, Three-Store model, and anti-Goodharting threat model.

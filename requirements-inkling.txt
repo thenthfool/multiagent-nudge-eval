@@ -1,0 +1,3 @@
+# Apple Silicon MLX dependencies for Thinking Machines' Inkling 2 Mini (inkling2_loop)
+mlx>=0.31.2
+mlx-lm @ git+https://github.com/ml-explore/mlx-lm.git@refs/pull/2086/head
