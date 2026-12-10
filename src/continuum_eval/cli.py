@@ -178,6 +178,29 @@ def build_parser() -> argparse.ArgumentParser:
     bench_p.add_argument("--max-steps", type=int, default=None, help="Override max steps per episode.")
     bench_p.add_argument("--seed", type=int, default=42)
     bench_p.add_argument("--json-out", type=str, default=None)
+
+    # 4. Training Gym
+    gym_p = sub.add_parser(
+        "gym-train",
+        help="Train a policy in MultiAgentTrainingGym (CPU CEM hillclimber or local MLX GRPO/RFT).",
+    )
+    gym_p.add_argument(
+        "--mode",
+        choices=["cpu-cem", "mlx-rft"],
+        default="cpu-cem",
+        help="Trainer mode: fast CPU evolutionary hillclimber or local MLX GRPO/RFT.",
+    )
+    gym_p.add_argument("--env", choices=["commons_ledger", "guild_relay"], default="commons_ledger")
+    gym_p.add_argument("--model", type=str, default="qwen2.5-1.5b-mlx", help="Local MLX model for mlx-rft mode.")
+    gym_p.add_argument("--rounds", type=int, default=6, help="Number of training rounds.")
+    gym_p.add_argument("--group-size", type=int, default=4, help="GRPO rollouts per group (mlx-rft).")
+    gym_p.add_argument("--num-groups", type=int, default=2, help="GRPO groups per round (mlx-rft).")
+    gym_p.add_argument("--max-steps", type=int, default=8, help="Max steps per training episode (mlx-rft).")
+    gym_p.add_argument("--lora-iters", type=int, default=4, help="MLX LoRA iterations per round.")
+    gym_p.add_argument("--export-only", action="store_true", help="Collect GRPO JSONL rollouts without running LoRA.")
+    gym_p.add_argument("--work-dir", type=str, default="runs/gym_train", help="Output directory for artifacts.")
+    gym_p.add_argument("--seed", type=int, default=42)
+    gym_p.add_argument("--json-out", type=str, default=None)
     return parser
 
 
@@ -324,6 +347,62 @@ def _cmd_bench_local(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_gym_train(args: argparse.Namespace) -> int:
+    from continuum_eval.gym import EvolutionaryGymTrainer, LocalRFTGymTrainer
+
+    if args.mode == "cpu-cem":
+        trainer = EvolutionaryGymTrainer(seed=args.seed)
+        policy, logs = trainer.train(rounds=args.rounds)
+        print(f"\n=== MultiAgentTrainingGym CPU Hillclimb ({args.rounds} rounds, seed={args.seed}) ===")
+        print("| Round | Train Mean | Held-Out Hillclimb | Held-Out Final Avg | Held-Out Cross-Play | Pool Snaps |")
+        print("|---:|---:|---:|---:|---:|---:|")
+        for lg in logs:
+            print(
+                f"| {lg.round_index} | {lg.train_mean_score:.3f} | **{lg.heldout_hillclimb_score:.3f}** | "
+                f"{lg.heldout_final_avg:.3f} | {lg.heldout_cross_play:.3f} | {lg.partner_pool_snapshots} |"
+            )
+        print(f"\nLearned params: { {k: round(v, 3) for k, v in policy.params.items()} }")
+        if args.json_out:
+            out_path = Path(args.json_out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(
+                json.dumps([lg.to_dict() for lg in logs], indent=2), encoding="utf-8"
+            )
+        return 0
+
+    backend = create_backend(args.model, backend="mlx")
+    assert isinstance(backend, MLXLocalBackend)
+    rft = LocalRFTGymTrainer(
+        backend=backend,
+        env_name=args.env,
+        work_dir=args.work_dir,
+        seed=args.seed,
+    )
+    round_summaries = []
+    for r in range(1, args.rounds + 1):
+        res = rft.run_round(
+            round_index=r,
+            num_groups=args.num_groups,
+            group_size=args.group_size,
+            max_steps=args.max_steps,
+            lora_iters=args.lora_iters,
+            train_lora=not args.export_only,
+        )
+        round_summaries.append(res)
+        print(
+            f"[gym-rft] round={r} mean_score={res['mean_group_score']:.3f} "
+            f"winners={res['winners_selected']}/{res['exported_trajectories']} "
+            f"lora_updated={res['lora_updated']} jsonl={res['jsonl_path']}",
+            flush=True,
+        )
+    backend.unload()
+    if args.json_out:
+        out_path = Path(args.json_out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(round_summaries, indent=2), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -333,6 +412,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "bench-local":
         return _cmd_bench_local(args)
+
+    if args.command == "gym-train":
+        return _cmd_gym_train(args)
 
     if args.command == "run":
         curricula = default_curricula()
