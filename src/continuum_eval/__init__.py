@@ -3,12 +3,14 @@
 from continuum_eval.agent import Agent
 from continuum_eval.env import MultiAgentEnv
 from continuum_eval.envs import ENV_REGISTRY, default_curricula, make_env
+from continuum_eval.gating import ConsolidationGate, GateConfig, GateDecision
 from continuum_eval.harness import ContinualHarness, HarnessConfig
 from continuum_eval.metrics import ContinualEvalReport, compute_continual_summary, format_markdown_table
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import (
     AgentCapabilities,
     AgentTurn,
+    ArchiveEvent,
     ConsolidationBudget,
     ConsolidationReport,
     EpisodeTrajectory,

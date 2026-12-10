@@ -7,11 +7,13 @@ from typing import Callable
 from continuum_eval.env import MultiAgentEnv
 from continuum_eval.envs.commons_ledger import CommonsLedgerEnv
 from continuum_eval.envs.guild_relay import GuildRelayEnv
+from continuum_eval.envs.steward_archive import StewardArchiveEnv
 from continuum_eval.types import RegimeSpec
 
 ENV_REGISTRY: dict[str, Callable[[], MultiAgentEnv]] = {
     "commons_ledger": CommonsLedgerEnv,
     "guild_relay": GuildRelayEnv,
+    "steward_archive": StewardArchiveEnv,
 }
 
 
@@ -152,6 +154,59 @@ def default_curricula() -> dict[str, list[RegimeSpec]]:
                 train_episodes=10,
                 eval_episodes=5,
                 seed_offset=6000,
+            ),
+        ],
+        "archive_continual": [
+            RegimeSpec(
+                era_id="archive_era0_1compaction",
+                env_name="steward_archive",
+                description="4 archive cases, 1 compaction cycle, careful steward partner.",
+                env_params={
+                    "num_agents": 2,
+                    "num_cases": 4,
+                    "max_steps": 14,
+                    "reset_interval": 7,
+                    "hiatus_step": 0,
+                    "hiatus_days": 0,
+                },
+                partner_profile="careful_steward",
+                train_episodes=6,
+                eval_episodes=4,
+                seed_offset=7000,
+            ),
+            RegimeSpec(
+                era_id="archive_era1_3compactions_hiatus",
+                env_name="steward_archive",
+                description="6 cases, 3 compaction cycles + 14-day hiatus jump, lax steward cross-play.",
+                env_params={
+                    "num_agents": 2,
+                    "num_cases": 6,
+                    "max_steps": 18,
+                    "reset_interval": 5,
+                    "hiatus_step": 6,
+                    "hiatus_days": 14,
+                },
+                partner_profile="lax_steward",
+                train_episodes=6,
+                eval_episodes=4,
+                seed_offset=8000,
+            ),
+            RegimeSpec(
+                era_id="archive_era2_6compactions_strict",
+                env_name="steward_archive",
+                description="8 cases, 6 rapid compaction cycles + hiatus, careful steward cross-play.",
+                env_params={
+                    "num_agents": 2,
+                    "num_cases": 8,
+                    "max_steps": 22,
+                    "reset_interval": 3,
+                    "hiatus_step": 7,
+                    "hiatus_days": 21,
+                },
+                partner_profile="careful_steward",
+                train_episodes=6,
+                eval_episodes=4,
+                seed_offset=9000,
             ),
         ],
     }

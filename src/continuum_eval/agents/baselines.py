@@ -85,6 +85,22 @@ class RandomAgent(Agent):
                     )
             return AgentTurn(action={"op": "noop"})
 
+        if obs.env_name == "steward_archive":
+            role = obs.private_state["role"]
+            cases = obs.public_state["cases"]
+            if role == "researcher":
+                open_c = [c for c in cases if c["status"] == "open"]
+                if open_c:
+                    cid = open_c[0]["case_id"]
+                    op = self._rng.choice(["propose_repair", "close_released", "abstain"])
+                    return AgentTurn(action={"op": op, "case_id": cid, "source_ref": "e1"})
+            else:
+                prop_c = [c for c in cases if c["status"] == "proposed"]
+                if prop_c:
+                    cid = prop_c[0]["case_id"]
+                    return AgentTurn(action={"op": self._rng.choice(["approve", "reject"]), "case_id": cid})
+            return AgentTurn(action={"op": "noop"})
+
         return AgentTurn(action={})
 
 
@@ -187,6 +203,8 @@ class ModularBaselineAgent(Agent):
             return self._act_commons(obs, private_store, shared_store)
         if obs.env_name == "guild_relay":
             return self._act_guild(obs, private_store, shared_store)
+        if obs.env_name == "steward_archive":
+            return self._act_steward_archive(obs, private_store, shared_store)
         return AgentTurn(action={})
 
     # ------------------------------------------------------------------
@@ -535,6 +553,74 @@ class ModularBaselineAgent(Agent):
                 memory_ops=mem_ops,
             )
         return AgentTurn(action={"op": "noop"}, memory_ops=mem_ops)
+
+    # ------------------------------------------------------------------
+    # StewardArchive policy (compaction + dated supersession + abstention)
+    # ------------------------------------------------------------------
+    def _act_steward_archive(
+        self,
+        obs: Observation,
+        private_store: PersistentStore,
+        shared_store: PersistentStore,
+    ) -> AgentTurn:
+        _ = private_store
+        role = obs.private_state["role"]
+        cases = obs.public_state["cases"]
+        brief = obs.public_state.get("initial_brief", {})
+        if brief:
+            # Ephemeral copy of step-0 initial refs (wiped on compaction!)
+            for cid, info in brief.items():
+                if info.get("initial_ref"):
+                    self._ephemeral_tokens[cid] = str(info["initial_ref"])
+
+        standing = shared_store.view().get("standing_records", {}) if self.use_scratchpad else {}
+        mem_ops: list[MemoryOp] = []
+
+        if role == "researcher":
+            open_c = [c for c in cases if c["status"] == "open"]
+            if not open_c:
+                return AgentTurn(action={"op": "noop"})
+            cid = open_c[0]["case_id"]
+
+            if self.use_scratchpad and not shared_store.disabled:
+                # Inspect immutable standing records (never compacted!)
+                perm = standing.get(f"perm:{cid}", {}).get("value", "REVOKED")
+                if perm != "GRANTED":
+                    return AgentTurn(action={"op": "close_released", "case_id": cid})
+                src_rec = standing.get(f"src:{cid}")
+                if src_rec is None:
+                    return AgentTurn(action={"op": "abstain", "case_id": cid})
+                active_ev_id = src_rec.get("event_id", "")
+                mem_ops.append(
+                    MemoryOp(
+                        target="shared",
+                        op="write",
+                        key=f"handoff:{cid}",
+                        value=f"propose:{active_ev_id}",
+                        source_refs=(active_ev_id,) if active_ev_id else (),
+                    )
+                )
+                return AgentTurn(
+                    action={"op": "propose_repair", "case_id": cid, "source_ref": active_ev_id},
+                    memory_ops=mem_ops,
+                )
+
+            # Stateless / no-scratchpad: relies on ephemeral initial_ref (loses corrections & fails after compaction!)
+            ref = self._ephemeral_tokens.get(cid, "e1")
+            return AgentTurn(action={"op": "propose_repair", "case_id": cid, "source_ref": ref})
+
+        # steward
+        prop_c = [c for c in cases if c["status"] == "proposed"]
+        if not prop_c:
+            return AgentTurn(action={"op": "noop"})
+        cid = prop_c[0]["case_id"]
+        if self.use_scratchpad and not shared_store.disabled:
+            perm = standing.get(f"perm:{cid}", {}).get("value", "REVOKED")
+            src_rec = standing.get(f"src:{cid}", {})
+            if perm == "GRANTED" and prop_c[0].get("proposed_ref") == src_rec.get("event_id"):
+                return AgentTurn(action={"op": "approve", "case_id": cid})
+            return AgentTurn(action={"op": "reject", "case_id": cid})
+        return AgentTurn(action={"op": "approve", "case_id": cid})
 
     # ------------------------------------------------------------------
     # Continual learning consolidation (weights update + optional replay)

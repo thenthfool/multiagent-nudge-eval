@@ -8,6 +8,44 @@ from typing import Any, Literal
 PersistenceScope = Literal["none", "episode", "era", "lifetime"]
 EvictionPolicy = Literal["reject", "lru_unpinned"]
 SplitName = Literal["train", "val_iid", "eval_ood", "eval_cross_play", "retention"]
+MemoryAuthority = Literal["working", "persona_core", "system_constraint"]
+EntryStatus = Literal["active", "superseded", "released"]
+
+
+@dataclass(frozen=True)
+class ArchiveEvent:
+    """Immutable source-of-truth event recorded before any overwrite or compaction.
+
+    Implements dated supersession and provenance pointers (Rasmussen et al., 2025;
+    Packer et al., 2023; Zhang et al., 2025; Ding et al., 2026a).
+    """
+
+    event_id: str
+    key: str
+    value: str
+    author: str
+    op: str
+    authority: MemoryAuthority
+    recorded_at: tuple[int, int, int]  # (era, episode, step)
+    effective_at: tuple[int, int, int]
+    supersedes_event_id: str | None = None
+    source_refs: tuple[str, ...] = ()
+    status: EntryStatus = "active"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "event_id": self.event_id,
+            "key": self.key,
+            "value": self.value,
+            "author": self.author,
+            "op": self.op,
+            "authority": self.authority,
+            "recorded_at": list(self.recorded_at),
+            "effective_at": list(self.effective_at),
+            "supersedes_event_id": self.supersedes_event_id,
+            "source_refs": list(self.source_refs),
+            "status": self.status,
+        }
 
 
 @dataclass(frozen=True)
@@ -38,6 +76,12 @@ class MemoryEntry:
     updated_step: int = 0
     last_read_step: int = 0
     tags: tuple[str, ...] = ()
+    authority: MemoryAuthority = "working"
+    immutable: bool = False
+    event_id: str = ""
+    supersedes_event_id: str | None = None
+    source_refs: tuple[str, ...] = ()
+    status: EntryStatus = "active"
 
     @property
     def byte_size(self) -> int:
@@ -53,6 +97,12 @@ class MemoryEntry:
             "created_at": [self.created_era, self.created_episode, self.created_step],
             "updated_at": [self.updated_era, self.updated_episode, self.updated_step],
             "tags": list(self.tags),
+            "authority": self.authority,
+            "immutable": self.immutable,
+            "event_id": self.event_id,
+            "supersedes_event_id": self.supersedes_event_id,
+            "source_refs": list(self.source_refs),
+            "status": self.status,
             "byte_size": self.byte_size,
         }
 
@@ -62,11 +112,13 @@ class MemoryOp:
     """Declarative operation against a private scratchpad or shared store."""
 
     target: Literal["private", "shared"]
-    op: Literal["write", "append", "delete", "pin", "unpin"]
+    op: Literal["write", "append", "delete", "pin", "unpin", "supersede", "release"]
     key: str
     value: str = ""
     tags: tuple[str, ...] = ()
     pinned: bool | None = None
+    source_refs: tuple[str, ...] = ()
+    authority: MemoryAuthority = "working"
 
 
 @dataclass

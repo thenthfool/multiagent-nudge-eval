@@ -1,25 +1,42 @@
-"""Bounded, versioned persistent scratchpad and shared workspace storage."""
+"""Bounded, versioned persistent scratchpad with immutable archive, supersession, and authority tiers."""
 
 from __future__ import annotations
 
 import copy
 from typing import Any
 
-from continuum_eval.types import MemoryEntry, MemoryOp, StorageBudget, StorageTelemetry
+from continuum_eval.types import (
+    ArchiveEvent,
+    EntryStatus,
+    MemoryAuthority,
+    MemoryEntry,
+    MemoryOp,
+    StorageBudget,
+    StorageTelemetry,
+)
 
 
 class PersistentStore:
     """Deterministic bounded key-value persistent store (private scratchpad or shared board).
 
-    Supports capacity enforcement (bytes, entries, pins), explicit pinning,
-    LRU eviction of unpinned items (or strict rejection), full provenance,
-    and clean snapshot/restore for leak-free evaluation probes.
+    Key design features informed by continual-learning & compaction literature:
+    - Bounded byte/entry/pin capacity with strict rejection or unpinned-LRU eviction.
+    - Immutable append-only `archive` of `ArchiveEvent`s: writes and supersessions are
+      logged with monotonic event IDs and timestamps before mutating the active view
+      (Packer et al., 2023; Rasmussen et al., 2025; Zhang et al., 2025).
+    - Authority tiers (`system_constraint`, `persona_core`, `working`): standing constraints
+      and persona core records live in a never-compact, immutable tier that agent ops
+      cannot silently delete, unpin, or overwrite (Chen, 2026; Ding et al., 2026a).
+    - Provenance auditing (`audit_source_pointers`) to detect dangling or stale/superseded
+      references in self-written handoff summaries (Chu, 2026; Chen et al., 2026b).
     """
 
     def __init__(self, name: str, budget: StorageBudget | None = None) -> None:
         self.name = name
         self.budget = budget or StorageBudget()
         self._entries: dict[str, MemoryEntry] = {}
+        self._archive: list[ArchiveEvent] = []
+        self._event_seq: int = 0
         self._clock: tuple[int, int, int] = (0, 0, 0)  # (era, episode, step)
         self._tick: int = 0
         self.telemetry = StorageTelemetry()
@@ -34,19 +51,111 @@ class PersistentStore:
 
     @property
     def current_bytes(self) -> int:
-        return sum(e.byte_size for e in self._entries.values())
+        return sum(e.byte_size for e in self._entries.values() if not e.immutable)
 
     @property
     def current_entries(self) -> int:
-        return len(self._entries)
+        return sum(1 for e in self._entries.values() if not e.immutable)
 
     @property
     def pinned_count(self) -> int:
-        return sum(1 for e in self._entries.values() if e.pinned)
+        return sum(1 for e in self._entries.values() if e.pinned and not e.immutable)
 
-    def clear(self, *, keep_pinned: bool = False) -> None:
-        if keep_pinned:
-            self._entries = {k: v for k, v in self._entries.items() if v.pinned}
+    @property
+    def archive(self) -> list[ArchiveEvent]:
+        return list(self._archive)
+
+    def _record_event(
+        self,
+        *,
+        key: str,
+        value: str,
+        author: str,
+        op: str,
+        authority: MemoryAuthority,
+        supersedes_event_id: str | None = None,
+        source_refs: tuple[str, ...] = (),
+        status: EntryStatus = "active",
+    ) -> ArchiveEvent:
+        self._event_seq += 1
+        ev = ArchiveEvent(
+            event_id=f"e{self._event_seq}",
+            key=key,
+            value=value,
+            author=author,
+            op=op,
+            authority=authority,
+            recorded_at=self._clock,
+            effective_at=self._clock,
+            supersedes_event_id=supersedes_event_id,
+            source_refs=source_refs,
+            status=status,
+        )
+        self._archive.append(ev)
+        return ev
+
+    def put_standing_record(
+        self,
+        key: str,
+        value: str,
+        *,
+        authority: MemoryAuthority = "system_constraint",
+        author: str = "system",
+        tags: tuple[str, ...] = (),
+    ) -> ArchiveEvent:
+        """Install an immutable never-compact constraint or persona core record.
+
+        System constraints and persona core items cannot be deleted, unpinned, or
+        overwritten by regular agent MemoryOps, preventing governance decay across
+        compactions (Chen, 2026; Lu et al., 2026; Ng et al., 2026).
+        """
+        existing = self._entries.get(key)
+        prev_ev = existing.event_id if existing is not None else None
+        ev = self._record_event(
+            key=key,
+            value=value,
+            author=author,
+            op="standing_record",
+            authority=authority,
+            supersedes_event_id=prev_ev,
+        )
+        era, ep, step = self._clock
+        self._entries[key] = MemoryEntry(
+            key=key,
+            value=value,
+            author=author,
+            pinned=True,
+            version=(existing.version + 1) if existing is not None else 1,
+            created_era=existing.created_era if existing is not None else era,
+            created_episode=existing.created_episode if existing is not None else ep,
+            created_step=existing.created_step if existing is not None else step,
+            updated_era=era,
+            updated_episode=ep,
+            updated_step=step,
+            last_read_step=self._tick,
+            tags=tags,
+            authority=authority,
+            immutable=True,
+            event_id=ev.event_id,
+            supersedes_event_id=prev_ev,
+            status="active",
+        )
+        self._sync_telemetry_sizes()
+        return ev
+
+    def get_event(self, event_id: str) -> ArchiveEvent | None:
+        for ev in self._archive:
+            if ev.event_id == event_id:
+                return ev
+        return None
+
+    def clear(self, *, keep_pinned: bool = False, keep_immutable: bool = False) -> None:
+        if keep_pinned or keep_immutable:
+            self._entries = {
+                k: v
+                for k, v in self._entries.items()
+                if (keep_pinned and v.pinned) or (keep_immutable and v.immutable)
+            }
         else:
             self._entries.clear()
         self._sync_telemetry_sizes()
@@ -56,10 +165,16 @@ class PersistentStore:
         scope = self.budget.persistence_scope
         if scope == "none":
             self.clear()
+            self._archive.clear()
+            self._event_seq = 0
         elif scope == "episode" and boundary in ("episode", "era"):
             self.clear()
+            self._archive.clear()
+            self._event_seq = 0
         elif scope == "era" and boundary == "era":
             self.clear()
+            self._archive.clear()
+            self._event_seq = 0
         # scope == "lifetime": survives across resets, episodes, and eras.
 
     def read(self, key: str) -> str | None:
@@ -93,8 +208,40 @@ class PersistentStore:
             if not q or q in entry.key.lower() or q in entry.value.lower():
                 entry.last_read_step = self._tick
                 results.append(entry)
-        results.sort(key=lambda e: (not e.pinned, e.key))
+        results.sort(key=lambda e: (not e.immutable, not e.pinned, e.key))
         return results
+
+    def audit_source_pointers(self) -> dict[str, Any]:
+        """Audit working entries' `source_refs` against the immutable archive.
+
+        Detects:
+        - `dangling_refs`: citations to nonexistent event IDs (hallucinated provenance)
+        - `superseded_refs`: citations to events that have since been superseded by newer records
+        """
+        by_id = {ev.event_id: ev for ev in self._archive}
+        superseded_ids = {
+            ev.supersedes_event_id for ev in self._archive if ev.supersedes_event_id is not None
+        }
+        dangling: list[tuple[str, str]] = []
+        stale: list[tuple[str, str]] = []
+        checked = 0
+        for key, entry in self._entries.items():
+            if entry.immutable:
+                continue
+            for ref in entry.source_refs:
+                checked += 1
+                if ref not in by_id:
+                    dangling.append((key, ref))
+                elif ref in superseded_ids:
+                    stale.append((key, ref))
+        return {
+            "checked_refs": checked,
+            "dangling_refs": dangling,
+            "superseded_refs": stale,
+            "valid_ref_rate": 1.0 - (len(dangling) + len(stale)) / max(1, checked)
+            if checked > 0
+            else 1.0,
+        }
 
     def apply(self, op: MemoryOp, author: str) -> tuple[bool, str]:
         """Execute a declarative MemoryOp and return (ok, reason)."""
@@ -102,8 +249,29 @@ class PersistentStore:
             self.telemetry.rejected_writes += 1
             return False, "store_disabled"
 
+        existing = self._entries.get(op.key)
+        # Protect immutable standing constraints & persona core from agent tampering.
+        if existing is not None and existing.immutable:
+            self.telemetry.rejected_writes += 1
+            return False, "immutable_standing_record"
+
+        # Regular agent ops cannot self-escalate to system_constraint authority.
+        if op.authority == "system_constraint":
+            self.telemetry.rejected_writes += 1
+            return False, "authority_violation"
+
         if op.op == "delete":
             if op.key in self._entries:
+                prev_ev = self._entries[op.key].event_id or None
+                self._record_event(
+                    key=op.key,
+                    value="",
+                    author=author,
+                    op="delete",
+                    authority="working",
+                    supersedes_event_id=prev_ev,
+                    status="released",
+                )
                 del self._entries[op.key]
                 self.telemetry.deletes += 1
                 self._sync_telemetry_sizes()
@@ -129,18 +297,22 @@ class PersistentStore:
             entry.pinned = False
             return True, "unpinned"
 
-        if op.op in ("write", "append"):
-            return self._write_or_append(op, author)
+        if op.op in ("write", "append", "supersede", "release"):
+            return self._write_or_supersede(op, author)
 
         return False, f"unknown_op:{op.op}"
 
-    def _write_or_append(self, op: MemoryOp, author: str) -> tuple[bool, str]:
+    def _write_or_supersede(self, op: MemoryOp, author: str) -> tuple[bool, str]:
         era, episode, step = self._clock
         existing = self._entries.get(op.key)
+        prev_event_id = existing.event_id if existing is not None and existing.event_id else None
+        status: EntryStatus = "released" if op.op == "release" else "active"
+
         if op.op == "append" and existing is not None:
             new_value = f"{existing.value}\n{op.value}" if existing.value else op.value
             pinned = existing.pinned if op.pinned is None else op.pinned
             tags = tuple(dict.fromkeys((*existing.tags, *op.tags)))
+            refs = tuple(dict.fromkeys((*existing.source_refs, *op.source_refs)))
             candidate = MemoryEntry(
                 key=op.key,
                 value=new_value,
@@ -155,6 +327,11 @@ class PersistentStore:
                 updated_step=step,
                 last_read_step=self._tick,
                 tags=tags,
+                authority=op.authority,
+                immutable=False,
+                supersedes_event_id=prev_event_id,
+                source_refs=refs,
+                status=status,
             )
         else:
             pinned = (existing.pinned if existing is not None else False) if op.pinned is None else op.pinned
@@ -172,6 +349,11 @@ class PersistentStore:
                 updated_step=step,
                 last_read_step=self._tick,
                 tags=op.tags if op.tags else (existing.tags if existing is not None else ()),
+                authority=op.authority,
+                immutable=False,
+                supersedes_event_id=prev_event_id,
+                source_refs=op.source_refs,
+                status=status,
             )
 
         # Pin budget check
@@ -185,7 +367,7 @@ class PersistentStore:
             self.telemetry.rejected_writes += 1
             return False, "entry_exceeds_max_bytes"
 
-        # Check capacity and optionally evict unpinned LRU entries
+        # Capacity check & optional eviction of unpinned mutable LRU entries
         existing_bytes = existing.byte_size if existing is not None else 0
         needed_bytes = self.current_bytes - existing_bytes + candidate.byte_size
         needed_entries = self.current_entries + (0 if existing is not None else 1)
@@ -198,6 +380,17 @@ class PersistentStore:
                 self.telemetry.rejected_writes += 1
                 return False, "capacity_exceeded_pinned"
 
+        ev = self._record_event(
+            key=op.key,
+            value=candidate.value,
+            author=author,
+            op=op.op,
+            authority=candidate.authority,
+            supersedes_event_id=prev_event_id,
+            source_refs=candidate.source_refs,
+            status=status,
+        )
+        candidate.event_id = ev.event_id
         self._entries[op.key] = candidate
         if op.op == "append":
             self.telemetry.appends += 1
@@ -213,12 +406,13 @@ class PersistentStore:
         existing_bytes = existing.byte_size if existing is not None else 0
 
         def fits(entries: dict[str, MemoryEntry]) -> bool:
-            total_b = sum(e.byte_size for e in entries.values()) - existing_bytes + candidate.byte_size
-            total_n = len(entries) + (0 if exclude_key in entries else 1)
+            mutable = [e for e in entries.values() if not e.immutable]
+            total_b = sum(e.byte_size for e in mutable) - existing_bytes + candidate.byte_size
+            total_n = len(mutable) + (0 if exclude_key in entries else 1)
             return total_b <= self.budget.max_bytes and total_n <= self.budget.max_entries
 
         unpinned = [
-            e for k, e in self._entries.items() if k != exclude_key and not e.pinned
+            e for k, e in self._entries.items() if k != exclude_key and not e.pinned and not e.immutable
         ]
         unpinned.sort(key=lambda e: (e.last_read_step, e.updated_era, e.updated_episode, e.updated_step, e.key))
 
@@ -260,9 +454,17 @@ class PersistentStore:
                     "persistence_scope": self.budget.persistence_scope,
                 },
                 "used_bytes": 0,
+                "archive_len": len(self._archive),
                 "entries": {},
+                "standing_records": {},
             }
         self.telemetry.reads += 1
+        standing = {
+            k: e.to_dict() for k, e in sorted(self._entries.items()) if e.immutable
+        }
+        working = {
+            k: e.to_dict() for k, e in sorted(self._entries.items()) if not e.immutable
+        }
         return {
             "enabled": True,
             "budget": {
@@ -272,7 +474,9 @@ class PersistentStore:
                 "persistence_scope": self.budget.persistence_scope,
             },
             "used_bytes": self.current_bytes,
-            "entries": {k: e.to_dict() for k, e in sorted(self._entries.items())},
+            "archive_len": len(self._archive),
+            "standing_records": standing,
+            "entries": {**standing, **working},
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -281,6 +485,8 @@ class PersistentStore:
             "name": self.name,
             "budget": self.budget,
             "entries": copy.deepcopy(self._entries),
+            "archive": copy.deepcopy(self._archive),
+            "event_seq": self._event_seq,
             "clock": self._clock,
             "tick": self._tick,
             "telemetry": copy.deepcopy(self.telemetry),
@@ -290,6 +496,8 @@ class PersistentStore:
         self.name = snap["name"]
         self.budget = snap["budget"]
         self._entries = copy.deepcopy(snap["entries"])
+        self._archive = copy.deepcopy(snap.get("archive", []))
+        self._event_seq = int(snap.get("event_seq", 0))
         self._clock = snap["clock"]
         self._tick = snap["tick"]
         self.telemetry = copy.deepcopy(snap["telemetry"])
