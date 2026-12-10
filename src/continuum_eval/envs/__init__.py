@@ -7,12 +7,14 @@ from typing import Callable
 from continuum_eval.env import MultiAgentEnv
 from continuum_eval.envs.commons_ledger import CommonsLedgerEnv
 from continuum_eval.envs.guild_relay import GuildRelayEnv
+from continuum_eval.envs.shared_dock import SharedDockEnv
 from continuum_eval.envs.steward_archive import StewardArchiveEnv
 from continuum_eval.types import RegimeSpec
 
 ENV_REGISTRY: dict[str, Callable[[], MultiAgentEnv]] = {
     "commons_ledger": CommonsLedgerEnv,
     "guild_relay": GuildRelayEnv,
+    "shared_dock": SharedDockEnv,
     "steward_archive": StewardArchiveEnv,
 }
 

@@ -105,4 +105,16 @@ class RegimeSampler:
                 seed_offset=0,
             )
 
+        if self.env_name == "shared_dock":
+            protocol = self._rng.choice(("discussion", "handoff"))
+            return RegimeSpec(
+                era_id=f"train_dock_{self._counter:04d}",
+                env_name="shared_dock",
+                description=f"Procedurally generated Shared Dock jobs using {protocol}.",
+                env_params={"num_agents": 3, "protocol": protocol},
+                partner_profile="cooperator",
+                train_episodes=1,
+                eval_episodes=1,
+            )
+
         raise KeyError(f"Unsupported env_name '{self.env_name}' in RegimeSampler.")

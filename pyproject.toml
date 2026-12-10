@@ -16,6 +16,7 @@ dev = ["pytest>=8.0"]
 
 [project.scripts]
 continuum-eval = "continuum_eval.cli:main"
+flock-flow = "flock_flow.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

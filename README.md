@@ -21,6 +21,8 @@ Most multi-agent benchmarks are static LLM-as-judge evaluations that labs cannot
 | `commons_continual` | `CommonsLedgerEnv` | Mixed-motive shared commons with tipping points, periodic droughts, pledges, and Ostrom quota-freeze sanctions | Persisting partner breach logs and drought cadence across audit noise & shift resets | Adapting harvest/buffer policies across conflicting abundant vs. fragile eras without forgetting |
 | `guild_continual` | `GuildRelayEnv` | Cooperative 3-role pipeline (`diagnostician → provisioner → verifier`) with split symptoms and hidden protocol tables | Passing one-shot `handoff_token`s and split symptoms across shift handoffs | Consolidating shifting Era protocol tables with replay to avoid catastrophic forgetting |
 
+[Shared Dock](docs/SHARED_DOCK.md) adds a three-role scheduling task to the environment registry and training gym. Its standalone runner compares free-form discussion with a single handoff on the same seeds.
+
 ## Quickstart
 
 Run the built-in 2×2 **Scratchpad × Continual Learning** ablation ladder across both curricula:
@@ -39,6 +41,14 @@ Run the LLM + continual consolidation example:
 
 ```bash
 PYTHONPATH=src python3 examples/llm_continual_loop.py
+```
+
+Run Shared Dock through the same continual example or inspect a standalone replay.
+
+```bash
+PYTHONPATH=src python3 examples/llm_continual_loop.py --task shared-dock
+PYTHONPATH=src python3 -m flock_flow run --episodes 24 --out dock-run.json
+PYTHONPATH=src python3 -m flock_flow replay dock-run.json --seed 0 --protocol discussion
 ```
 
 Export RLVR JSONL trajectories for offline/online RL training:

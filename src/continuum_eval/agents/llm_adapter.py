@@ -80,7 +80,10 @@ class LLMAgentAdapter(Agent):
         uses_shared_store: bool = True,
     ) -> None:
         uses_cl = consolidate_fn is not None
-        tag = "llm_scratchpad_continual" if uses_cl else ("llm_scratchpad" if uses_scratchpad else "llm_stateless")
+        if uses_cl:
+            tag = "llm_scratchpad_continual" if uses_scratchpad else "llm_continual"
+        else:
+            tag = "llm_scratchpad" if uses_scratchpad else "llm_stateless"
         super().__init__(
             name=name,
             capabilities=AgentCapabilities(
