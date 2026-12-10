@@ -1,0 +1,80 @@
+# `continuum-eval`
+
+A **hillclimbable multi-agent evaluation and RL environment suite** built specifically for frontier training loops, **continual learning agents**, and agents equipped with **persistent scratchpad storage**.
+
+## Why `continuum-eval`?
+
+Most multi-agent benchmarks are static LLM-as-judge evaluations that labs cannot reliably hillclimb during RL or post-training. `continuum-eval` is designed from the ground up around four properties required for real training-time hillclimbing:
+
+1. **Verifiable, deterministic, fast rollouts**: Zero external dependencies and zero LLM-judge noise. Pure-Python synchronized multi-agent environments run thousands of episodes per minute on CPU with programmatically verified dense rewards and `[0.0, 1.0]` episode metrics.
+2. **Explicit Three-Store Separation**:
+   - **Ephemeral context** — periodically wiped mid-episode via `on_context_reset()` (simulating shift handoffs / context compaction).
+   - **Persistent storage (`PersistentStore`)** — bounded private scratchpads and shared multi-agent boards with byte/entry/pin limits, LRU eviction or strict rejection, versioning, provenance, and hygiene telemetry.
+   - **Continual-learning weights** — updated via explicit `observe_transition()` and bounded `consolidate(trajectories, budget)` hooks across non-stationary eras.
+3. **Continual-Learning Evaluation Matrix ($R_{i,j}$)**: Evaluates **frozen, non-destructive checkpoints** across all past, current, and future eras after each era to directly quantify **Forward Transfer (FWT)**, **Backward Transfer / Catastrophic Forgetting (BWT)**, and final multi-era retention without eval leakage.
+4. **Anti-Goodharting Cross-Play**: Pairs the focal agent with held-out scripted partner archetypes (cooperative, greedy, deceptive cheap-talk promisers, conditional enforcers, noisy teammates) on disjoint seeds so brittle self-play collusion or private steganographic codes are immediately caught by `cross_play_gap`.
+
+## Included Curricula & Environments
+
+| Curriculum | Environment | Multi-Agent Challenge | Why Scratchpad Matters | Why Continual Learning Matters |
+|---|---|---|---|---|
+| `commons_continual` | `CommonsLedgerEnv` | Mixed-motive shared commons with tipping points, periodic droughts, pledges, and Ostrom quota-freeze sanctions | Persisting partner breach logs and drought cadence across audit noise & shift resets | Adapting harvest/buffer policies across conflicting abundant vs. fragile eras without forgetting |
+| `guild_continual` | `GuildRelayEnv` | Cooperative 3-role pipeline (`diagnostician → provisioner → verifier`) with split symptoms and hidden protocol tables | Passing one-shot `handoff_token`s and split symptoms across shift handoffs | Consolidating shifting Era protocol tables with replay to avoid catastrophic forgetting |
+
+## Quickstart
+
+Run the built-in 2×2 **Scratchpad × Continual Learning** ablation ladder across both curricula:
+
+```bash
+PYTHONPATH=src python3 -m continuum_eval run --curriculum all --private-scope episode --shared-scope episode --seed 42
+```
+
+Run tests:
+
+```bash
+pytest
+```
+
+Run the LLM + continual consolidation example:
+
+```bash
+PYTHONPATH=src python3 examples/llm_continual_loop.py
+```
+
+Export RLVR JSONL trajectories for offline/online RL training:
+
+```bash
+PYTHONPATH=src python3 -m continuum_eval run \
+  --curriculum guild_continual \
+  --agents hybrid_replay \
+  --export-rlvr runs/rlvr
+```
+
+## Reference Baseline Ladder (Seed 42, `episode` Scratchpad Scope)
+
+### `guild_continual` (3 non-stationary eras)
+
+| Agent | Arch | Hillclimb | Final Avg | Cross-Play | BWT (Forget) | Hygiene |
+|---|---|---:|---:|---:|---:|---:|
+| `hybrid_replay` | `scratchpad+continual_replay` | **0.949** | 0.942 | 0.929 | +0.000 | 1.000 |
+| `scratchpad` | `scratchpad` | **0.874** | 0.858 | 0.821 | +0.000 | 1.000 |
+| `hybrid_noreplay` | `scratchpad+continual_noreplay` | **0.637** | 0.483 | 0.922 | -0.683 | 1.000 |
+| `stateless` | `stateless` | **0.314** | 0.165 | 0.113 | +0.000 | 1.000 |
+| `random` | `random` | **0.287** | 0.105 | 0.113 | +0.000 | 1.000 |
+
+### `commons_continual` (3 non-stationary eras)
+
+| Agent | Arch | Hillclimb | Final Avg | Cross-Play | BWT (Forget) | Hygiene |
+|---|---|---:|---:|---:|---:|---:|
+| `hybrid_noreplay` | `scratchpad+continual_noreplay` | **0.786** | 0.823 | 0.617 | +0.005 | 1.000 |
+| `hybrid_replay` | `scratchpad+continual_replay` | **0.762** | 0.801 | 0.577 | +0.000 | 1.000 |
+| `scratchpad` | `scratchpad` | **0.670** | 0.619 | 0.547 | +0.000 | 1.000 |
+| `stateless` | `stateless` | **0.666** | 0.619 | 0.535 | +0.000 | 1.000 |
+| `random` | `random` | **0.606** | 0.532 | 0.478 | +0.000 | 1.000 |
+
+*(Note the remaining ~0.20 headroom in `commons_continual` cross-play for trained RL/LLM policies that learn sharper coalition deterrence and regime identification.)*
+
+## Architecture & Docs
+
+- [`docs/DESIGN.md`](docs/DESIGN.md) — Eval design principles, Three-Store model, and anti-Goodharting threat model.
+- [`docs/TRAINING_INTEGRATION.md`](docs/TRAINING_INTEGRATION.md) — Wiring `continuum-eval` into RLVR (GRPO/PPO), continual LoRA consolidation, and tool-calling LLM harnesses.
