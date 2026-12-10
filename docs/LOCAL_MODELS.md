@@ -79,3 +79,14 @@ python3 scripts/run_cli.py bench-local \
 ```
 
 `LocalModelAgent` automatically strips `<think>...</think>` reasoning blocks emitted by looped/thinking models like Inkling 2 Mini and Qwen 3.5 before extracting the JSON action + scratchpad `memory_ops`, and reports `parse_success_rate`, `avg_latency_s`, and `tokens_per_second` alongside `hillclimb_score`.
+
+## 5. Reference Local Apple Silicon MLX Results (`commons_continual`, 2 eras, 6 steps, seed 42)
+
+| Model | Arch | Hillclimb | Parse OK | Avg Latency | Tok/s | Peak Scratchpad Bytes |
+|---|---|---:|---:|---:|---:|---:|
+| `qwen3.5-9b-mlx` | `mlx_scratchpad` | **0.779** | 78.7% | 9.82s | 5.0 | 261 |
+| `qwen2.5-1.5b-mlx` | `mlx_scratchpad` | **0.714** | 70.2% | 2.69s | 16.8 | — |
+| `llama3-8b-mlx` | `mlx_scratchpad` | **0.616** | 100.0% | 8.84s | 5.9 | — |
+| `qwen2.5-7b-mlx` | `mlx_scratchpad` | **0.610** | 100.0% | 5.91s | 3.9 | — |
+
+*(Notable finding: `qwen3.5-9b-mlx` actively used the persistent scratchpad (`261 B`, `1.000` hygiene) and reached `0.652` held-out cross-play, outperforming both larger `100%`-JSON models that ignored persistent storage and over-harvested.)*

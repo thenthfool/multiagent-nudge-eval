@@ -54,6 +54,7 @@ class HarnessConfig:
     consolidate_every_n_episodes: int = 2
     base_seed: int = 0
     export_rlvr_path: str | None = None
+    skip_redundant_static_probes: bool = True
 
 
 class ContinualHarness:
@@ -165,6 +166,7 @@ class ContinualHarness:
         *,
         cross_play: bool,
         split: SplitName,
+        telemetry_acc: dict[str, float] | None = None,
     ) -> float:
         """Evaluate frozen clones on disjoint held-out seeds without mutating live state."""
         seed_base = (
@@ -222,6 +224,24 @@ class ContinualHarness:
                 learn=False,
             )
             scores.append(metrics["primary_score"])
+            if telemetry_acc is not None:
+                telemetry_acc["total_writes"] += sum(
+                    s.telemetry.writes + s.telemetry.appends for s in eval_priv.values()
+                ) + (eval_shared.telemetry.writes + eval_shared.telemetry.appends)
+                telemetry_acc["total_rejected_writes"] += sum(
+                    s.telemetry.rejected_writes for s in eval_priv.values()
+                ) + eval_shared.telemetry.rejected_writes
+                telemetry_acc["total_evictions"] += sum(
+                    s.telemetry.evictions for s in eval_priv.values()
+                ) + eval_shared.telemetry.evictions
+                telemetry_acc["peak_private_bytes"] = max(
+                    telemetry_acc["peak_private_bytes"],
+                    float(max(s.telemetry.peak_bytes for s in eval_priv.values())),
+                )
+                telemetry_acc["peak_shared_bytes"] = max(
+                    telemetry_acc["peak_shared_bytes"],
+                    float(eval_shared.telemetry.peak_bytes),
+                )
 
         return sum(scores) / max(1, len(scores))
 
@@ -249,6 +269,13 @@ class ContinualHarness:
         _ = first_env
 
         # 1. Zero-shot baseline across all eras before any training occurs.
+        static_telemetry: dict[str, float] = {
+            "total_writes": 0.0,
+            "total_rejected_writes": 0.0,
+            "total_evictions": 0.0,
+            "peak_private_bytes": 0.0,
+            "peak_shared_bytes": 0.0,
+        }
         zero_shot_scores = [
             self._eval_frozen_on_regime(
                 regime=r,
@@ -258,6 +285,7 @@ class ContinualHarness:
                 live_shared_store=live_shared,
                 cross_play=False,
                 split="val_iid",
+                telemetry_acc=static_telemetry,
             )
             for j, r in enumerate(regimes)
         ]
@@ -267,6 +295,51 @@ class ContinualHarness:
         train_curves: dict[str, list[float]] = {}
         consolidation_steps_total = 0
         exported_records: list[dict] = []
+
+        # Fast exact path for static, episode-scoped agents whose weights and
+        # episode-start stores are invariant across eras (avoids 3-5x redundant LLM calls).
+        sample_agent = live_agents[agent_ids[0]]
+        is_truly_static = (
+            self.config.skip_redundant_static_probes
+            and self.config.export_rlvr_path is None
+            and not sample_agent.capabilities.uses_continual_learning
+            and self.config.private_budget.persistence_scope in ("none", "episode")
+            and self.config.shared_budget.persistence_scope in ("none", "episode")
+        )
+        if is_truly_static:
+            eval_matrix = [list(zero_shot_scores) for _ in regimes]
+            cross_play_scores = [
+                self._eval_frozen_on_regime(
+                    regime=regime,
+                    era_index=i,
+                    live_agents=live_agents,
+                    live_private_stores=live_private,
+                    live_shared_store=live_shared,
+                    cross_play=True,
+                    split="eval_cross_play",
+                    telemetry_acc=static_telemetry,
+                )
+                for i, regime in enumerate(regimes)
+            ]
+            summary = compute_continual_summary(
+                zero_shot=zero_shot_scores,
+                eval_matrix=eval_matrix,
+                cross_play=cross_play_scores,
+                storage_summary=static_telemetry,
+            )
+            return ContinualEvalReport(
+                agent_name=agent_label or sample_agent.name,
+                curriculum_name=curriculum_name,
+                architecture_tag=sample_agent.capabilities.architecture_tag,
+                era_ids=[r.era_id for r in regimes],
+                zero_shot_scores=zero_shot_scores,
+                eval_matrix=eval_matrix,
+                cross_play_scores=cross_play_scores,
+                train_curves={},
+                consolidation_steps_total=0,
+                storage_summary=static_telemetry,
+                summary=summary,
+            )
 
         # 2. Sequential continual training across eras.
         for i, regime in enumerate(regimes):

@@ -41,3 +41,7 @@ class LocalBackend(ABC):
     def load_adapter(self, adapter_path: str | None) -> None:
         """Optionally hot-reload a LoRA adapter after continual consolidation."""
         self.adapter_path = adapter_path
+
+    def unload(self) -> None:
+        """Release resident model weights / GPU cache after finishing a benchmark."""
+        return None

@@ -124,3 +124,32 @@ def test_llm_adapter_context_reset_and_consolidation_hook() -> None:
     assert rep.storage_summary["peak_private_bytes"] > 0
     # Context reset every 6 steps guarantees history never grows to full 24-step episode length (49+ msgs)
     assert max_history_seen["n"] < 20
+
+
+def test_static_probe_dedup_matches_full_evaluation_exactly() -> None:
+    regimes = default_curricula()["guild_continual"][:2]
+    cfg_fast = HarnessConfig(
+        private_budget=StorageBudget(persistence_scope="episode"),
+        shared_budget=StorageBudget(persistence_scope="episode"),
+        base_seed=42,
+        skip_redundant_static_probes=True,
+    )
+    cfg_full = HarnessConfig(
+        private_budget=StorageBudget(persistence_scope="episode"),
+        shared_budget=StorageBudget(persistence_scope="episode"),
+        base_seed=42,
+        skip_redundant_static_probes=False,
+    )
+    r_fast = ContinualHarness(cfg_fast).evaluate_curriculum(
+        "guild_continual",
+        regimes,
+        lambda aid: ModularBaselineAgent("scratchpad", use_scratchpad=True, use_continual=False, seed=42),
+    )
+    r_full = ContinualHarness(cfg_full).evaluate_curriculum(
+        "guild_continual",
+        regimes,
+        lambda aid: ModularBaselineAgent("scratchpad", use_scratchpad=True, use_continual=False, seed=42),
+    )
+    assert r_fast.eval_matrix == r_full.eval_matrix
+    assert r_fast.cross_play_scores == r_full.cross_play_scores
+    assert r_fast.summary["hillclimb_score"] == r_full.summary["hillclimb_score"]

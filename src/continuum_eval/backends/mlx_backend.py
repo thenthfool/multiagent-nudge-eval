@@ -50,9 +50,25 @@ class MLXLocalBackend(LocalBackend):
     def load_adapter(self, adapter_path: str | None) -> None:
         """Hot-reload the MLX model with an updated LoRA adapter path."""
         self.adapter_path = adapter_path
+        self.unload()
+        self._ensure_loaded()
+
+    def unload(self) -> None:
+        """Release MLX model weights and clear Metal cache to avoid unified-memory thrashing."""
+        import gc
+
         self._model = None
         self._tokenizer = None
-        self._ensure_loaded()
+        gc.collect()
+        try:
+            import mlx.core as mx
+
+            if hasattr(mx, "clear_cache"):
+                mx.clear_cache()
+            elif hasattr(mx, "metal") and hasattr(mx.metal, "clear_cache"):
+                mx.metal.clear_cache()
+        except Exception:
+            pass
 
     def generate(
         self,

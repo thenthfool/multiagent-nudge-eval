@@ -289,6 +289,16 @@ def _cmd_bench_local(args: argparse.Namespace) -> int:
                 f"tok/s={d['tokens_per_second']:.1f}",
                 flush=True,
             )
+            backend.unload()
+
+            if args.json_out:
+                all_output[cname] = [
+                    {**r.to_dict(), "policy_telemetry": telemetries[r.agent_name].to_dict()}
+                    for r in reports
+                ]
+                out_path = Path(args.json_out)
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_text(json.dumps(all_output, indent=2), encoding="utf-8")
 
         print(format_markdown_table(reports))
         print("\n| Model | Calls | Parse OK | Avg Latency (s) | Tok/s |")
