@@ -74,7 +74,29 @@ PYTHONPATH=src python3 -m continuum_eval run \
 
 *(Note the remaining ~0.20 headroom in `commons_continual` cross-play for trained RL/LLM policies that learn sharper coalition deterrence and regime identification.)*
 
+## Local Models & Inkling Support
+
+`continuum-eval` targets local open-weight models out of the box via three pluggable backends (`mlx`, `openai_compat`, `transformers`) and includes presets for Apple Silicon MLX models (`Qwen2.5`, `Qwen3.5`, `Llama-3`, `Gemma-2`, `Mixtral`) as well as **Thinking Machines Lab's Inkling 2 Mini** (`inkling-2-mini-mlx`, `inkling-2-mini-server`, `inkling-2-mini-ollama`, `inkling-2-mini-lmstudio`, `inkling-2-mini-hf`):
+
+```bash
+# Discover locally cached HF/MLX models and running local servers
+python3 scripts/run_cli.py models --probe-servers
+
+# Benchmark locally cached MLX models (with optional --continual-lora consolidation)
+python3 scripts/run_cli.py bench-local \
+  --models qwen2.5-1.5b-mlx qwen2.5-7b-mlx \
+  --curriculum commons_continual \
+  --max-eras 2 --train-episodes 1 --eval-episodes 1 --max-steps 6
+
+# Benchmark Inkling 2 Mini via MLX (requires mlx-lm with inkling2_loop support)
+python3 scripts/run_cli.py bench-local --models inkling-2-mini-mlx --curriculum all
+
+# Or benchmark Inkling 2 Mini via a local OpenAI-compatible server (Ollama / mlx_lm.server / llama-server)
+python3 scripts/run_cli.py bench-local --models inkling-2-mini-ollama --curriculum all
+```
+
 ## Architecture & Docs
 
 - [`docs/DESIGN.md`](docs/DESIGN.md) — Eval design principles, Three-Store model, and anti-Goodharting threat model.
+- [`docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md`](docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md) — Detailed architectural trade-offs for bounded scratchpads vs. RAG/long-context and replay vs. adapter-isolation/EWC continual learning.
 - [`docs/TRAINING_INTEGRATION.md`](docs/TRAINING_INTEGRATION.md) — Wiring `continuum-eval` into RLVR (GRPO/PPO), continual LoRA consolidation, and tool-calling LLM harnesses.
