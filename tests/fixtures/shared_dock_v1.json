@@ -1,0 +1,1985 @@
+{
+  "version": 1,
+  "eval": "shared-dock",
+  "task_version": 1,
+  "scenarios": [
+    {
+      "seed": 0,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00"
+      ],
+      "closed_slot": "09:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 10,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 9,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "12:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 2,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 8,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 13,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 8,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "A5",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 5,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 10,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 11,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 15,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "12:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 14,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 5,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 10,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 7,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 9,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "09:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 6,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 10,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 5,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "A5",
+          "depot": "A",
+          "points": 4,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 14,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 7,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 4,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 14,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "11:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 8,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 2,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 9,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 4,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 5,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 5,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 14,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 5,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00"
+      ],
+      "closed_slot": "10:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 13,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 14,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 2,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 7,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 10,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 5,
+          "eligible_slots": [
+            "12:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 6,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00"
+      ],
+      "closed_slot": "13:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 1,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 13,
+          "eligible_slots": [
+            "12:00",
+            "13:00",
+            "14:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 8,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 14,
+          "eligible_slots": [
+            "14:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 9,
+          "eligible_slots": [
+            "13:00",
+            "14:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 4,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 7,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "11:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 1,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 9,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 10,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "A5",
+          "depot": "A",
+          "points": 14,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 10,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 6,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 10,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 8,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 8,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "11:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 4,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 2,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 13,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 8,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 8,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 15,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 8,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "09:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 9,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00"
+      ],
+      "closed_slot": "10:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 3,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 6,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 15,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 6,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A5",
+          "depot": "A",
+          "points": 12,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 10,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00"
+      ],
+      "closed_slot": "12:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 10,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 8,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 8,
+          "eligible_slots": [
+            "13:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 4,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 11,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00"
+      ],
+      "closed_slot": "09:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 9,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 3,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 2,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A5",
+          "depot": "A",
+          "points": 3,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 11,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 7,
+          "eligible_slots": [
+            "13:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 10,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 12,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00"
+      ],
+      "closed_slot": "13:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 8,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 12,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "13:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 2,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 13,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00"
+      ],
+      "closed_slot": "11:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 13,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 3,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 7,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "13:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 14,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "10:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 5,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 5,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 8,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A5",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 14,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 15,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "11:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 3,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 1,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 14,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 2,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 7,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 4,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 16,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00"
+      ],
+      "closed_slot": "10:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 1,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 4,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 1,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 11,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 5,
+          "eligible_slots": [
+            "13:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 10,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 15,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 17,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00"
+      ],
+      "closed_slot": "14:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 5,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 12,
+          "eligible_slots": [
+            "14:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 2,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 14,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 11,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "12:00",
+            "13:00",
+            "14:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 15,
+          "eligible_slots": [
+            "10:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 18,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "10:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 6,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 8,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 3,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 15,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 5,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 6,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 14,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 19,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00"
+      ],
+      "closed_slot": "11:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 9,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 6,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 10,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 2,
+          "eligible_slots": [
+            "11:00",
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 6,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 20,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00"
+      ],
+      "closed_slot": "14:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 14,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 15,
+          "eligible_slots": [
+            "13:00",
+            "14:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 7,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "A5",
+          "depot": "A",
+          "points": 2,
+          "eligible_slots": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 10,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 4,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 11,
+          "eligible_slots": [
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 21,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "12:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 11,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 14,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 13,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "A4",
+          "depot": "A",
+          "points": 9,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "09:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 7,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 13,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "B4",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "10:00"
+          ]
+        },
+        {
+          "id": "B5",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "12:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 22,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00"
+      ],
+      "closed_slot": "09:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 3,
+          "eligible_slots": [
+            "12:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 12,
+          "eligible_slots": [
+            "09:00",
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 13,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "11:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 3,
+          "eligible_slots": [
+            "11:00",
+            "12:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 12,
+          "eligible_slots": [
+            "10:00",
+            "11:00",
+            "12:00"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 23,
+      "slots": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00"
+      ],
+      "closed_slot": "12:00",
+      "jobs": [
+        {
+          "id": "A1",
+          "depot": "A",
+          "points": 5,
+          "eligible_slots": [
+            "13:00"
+          ]
+        },
+        {
+          "id": "A2",
+          "depot": "A",
+          "points": 9,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "A3",
+          "depot": "A",
+          "points": 12,
+          "eligible_slots": [
+            "10:00",
+            "11:00"
+          ]
+        },
+        {
+          "id": "B1",
+          "depot": "B",
+          "points": 1,
+          "eligible_slots": [
+            "12:00",
+            "13:00"
+          ]
+        },
+        {
+          "id": "B2",
+          "depot": "B",
+          "points": 8,
+          "eligible_slots": [
+            "13:00"
+          ]
+        },
+        {
+          "id": "B3",
+          "depot": "B",
+          "points": 2,
+          "eligible_slots": [
+            "09:00"
+          ]
+        }
+      ]
+    }
+  ],
+  "sha256": "dc7d0afa9277b932871cc6b90a90d4ac60d1052cf83cd8f0ef84aebea0b7e732"
+}

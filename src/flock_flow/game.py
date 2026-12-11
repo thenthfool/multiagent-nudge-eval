@@ -17,6 +17,9 @@ class Job:
     points: int
     eligible_slots: tuple[str, ...]
 
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "depot": self.depot, "points": self.points, "eligible_slots": list(self.eligible_slots)}
+
 
 @dataclass(frozen=True)
 class Scenario:
@@ -37,10 +40,7 @@ class Scenario:
             }
         return {
             "depot": role,
-            "jobs": [
-                {"id": job.id, "depot": job.depot, "points": job.points, "eligible_slots": list(job.eligible_slots)}
-                for job in self.jobs if job.depot == role
-            ],
+            "jobs": [job.to_dict() for job in self.jobs if job.depot == role],
         }
 
 

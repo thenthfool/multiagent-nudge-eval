@@ -9,12 +9,31 @@ From the repository root, use Python 3.11 or newer. The scripted demo has no dep
 ```sh
 PYTHONPATH=src python3 -m flock_flow run --out run.json
 PYTHONPATH=src python3 -m flock_flow replay run.json --seed 0 --protocol discussion
-PYTHONPATH=src python3 -m flock_flow run --episodes 24 --out suite.json
+PYTHONPATH=src python3 -m flock_flow run --episodes 24 --out comparison.json
 ```
 
 Seed `0` is the walkthrough. The greedy policy ships 10 points by claiming 10 a.m. for depot A. The exact solution ships 19 points by giving 10 a.m. to B and 11 a.m. to A. Seeds `0` through `23` are the first comparison suite. Each additional seed generates two sets of jobs with shared slot demand and a closure that lowers the achievable total.
 
 The replay shows private observations, the closure, each round's messages, all three commitments, and the exact solution. The JSON preserves per-turn actions and model output usage when available. With `--out`, the runner saves each completed seed atomically, including both protocols when selected.
+
+## Freeze and verify a suite
+
+The checked-in [24-seed suite](../tests/fixtures/shared_dock_v1.json) contains the starting worlds for the first comparison. `freeze` creates other suites by saving the jobs, slots, and closures along with the seed IDs. A SHA-256 fingerprint identifies the exact suite contents.
+
+```sh
+mkdir -p runs/shared-dock
+PYTHONPATH=src python3 -m flock_flow freeze --seed 24 --episodes 12 \
+  --out runs/shared-dock/development-suite.json
+PYTHONPATH=src python3 -m flock_flow run --suite tests/fixtures/shared_dock_v1.json \
+  --out runs/shared-dock/greedy-v2.json
+PYTHONPATH=src python3 -m flock_flow rescore runs/shared-dock/greedy-v2.json
+```
+
+Every new run embeds its frozen suite, including runs that start from `--seed`. The manifest stores the game rules and turn instructions and fingerprints them along with the suite, verifier version, backend identifier, and run settings. `rescore` rebuilds each round from the saved starting world and actions. It checks what each role saw, recomputes the score and summary, and reports the number of verified episodes. It needs no model or API key. Earlier run files still open with `replay`.
+
+To resume, repeat the run command with `--resume` and the original `--out` path. The runner verifies saved seed groups and checks that the supplied settings match the original manifest. It starts at the first unfinished seed. With both protocols selected, an interrupted pair is rerun together. If the original suite file is unavailable, omit `--suite` to use the embedded copy.
+
+Keep frozen worlds and full traces on the evaluator side during held-out runs. They contain private job lists and the closure. For external adapters, record the exact adapter and model revisions with the run. The manifest identifies the command by its fingerprint, and the user pins the code and model files that command loads.
 
 ## Protocols and score
 
@@ -43,9 +62,9 @@ Run both protocols on seeds 0–23. Fix one model ID across all seats and both p
 
 ```sh
 mkdir -p runs/shared-dock
-PYTHONPATH=src python3 -m flock_flow run --protocol both --seed 0 --episodes 24 \
-  --message-tokens 384 --commit-tokens 384 --out runs/shared-dock/greedy.json
-PYTHONPATH=src python3 -m flock_flow run --protocol both --seed 0 --episodes 24 \
+PYTHONPATH=src python3 -m flock_flow run --protocol both --suite tests/fixtures/shared_dock_v1.json \
+  --message-tokens 384 --commit-tokens 384 --out runs/shared-dock/greedy-v2.json
+PYTHONPATH=src python3 -m flock_flow run --protocol both --suite tests/fixtures/shared_dock_v1.json \
   --message-tokens 384 --commit-tokens 384 --model MODEL_ID --out runs/shared-dock/model.json
 ```
 

@@ -40,6 +40,12 @@ echo "  OK: continuum-eval run is bit-for-bit deterministic."
 diff -u "$TMP_VERIFY/gym_1.json" "$TMP_VERIFY/gym_2.json"
 echo "  OK: gym-train --mode cpu-cem is bit-for-bit deterministic."
 
+PYTHONPATH=src "$PYTHON_BIN" -m flock_flow run --suite tests/fixtures/shared_dock_v1.json --out "$TMP_VERIFY/dock_1.json" >/dev/null
+PYTHONPATH=src "$PYTHON_BIN" -m flock_flow run --suite tests/fixtures/shared_dock_v1.json --out "$TMP_VERIFY/dock_2.json" >/dev/null
+diff -u "$TMP_VERIFY/dock_1.json" "$TMP_VERIFY/dock_2.json"
+PYTHONPATH=src "$PYTHON_BIN" -m flock_flow rescore "$TMP_VERIFY/dock_1.json" >/dev/null
+echo "  OK: Shared Dock is bit-for-bit deterministic and rescores offline."
+
 echo "==> [4/5] Building deterministic wheel & sdist twice to verify identical SHA-256"
 "$PYTHON_BIN" scripts/build_dist.py --out-dir "$TMP_VERIFY/dist_a" --epoch "$SOURCE_DATE_EPOCH" >/dev/null
 "$PYTHON_BIN" scripts/build_dist.py --out-dir "$TMP_VERIFY/dist_b" --epoch "$SOURCE_DATE_EPOCH" >/dev/null
@@ -56,6 +62,7 @@ echo "==> [5/5] Smoke-testing built wheel inside isolated virtualenv"
 WHEEL_FILE="$(ls "$ROOT_DIR"/dist/*.whl | head -n 1)"
 "$PYTHON_BIN" -m pip --python "$TMP_VERIFY/smoke_venv/bin/python" install --no-deps --no-index "$WHEEL_FILE" >/dev/null
 "$TMP_VERIFY/smoke_venv/bin/continuum-eval" --help >/dev/null
-"$TMP_VERIFY/smoke_venv/bin/python" -c "import continuum_eval, continuum_eval.gym, continuum_eval.backends; print('  OK: installed wheel imports cleanly.')"
+"$TMP_VERIFY/smoke_venv/bin/flock-flow" rescore "$TMP_VERIFY/dock_1.json" >/dev/null
+"$TMP_VERIFY/smoke_venv/bin/python" -c "import continuum_eval, continuum_eval.gym, continuum_eval.backends, flock_flow; print('  OK: installed wheel imports cleanly.')"
 
 echo "==> Reproducible build PASSED."
