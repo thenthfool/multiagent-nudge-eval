@@ -29,13 +29,29 @@ Each episode earns `100 × shipped priority points / optimal priority points`. T
 
 ## Run models
 
-With `OPENAI_API_KEY` set, replace `MODEL_ID` with a model that supports JSON mode on the Responses API. This command runs 18 model turns and compares both protocols on seed zero. [Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create)
+With `OPENAI_API_KEY` set, replace `MODEL_ID` with a model that supports JSON mode on the Responses API. This smoke run uses 18 model turns and compares both protocols on seed zero. [Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create)
 
 ```sh
 PYTHONPATH=src python3 -m flock_flow run --model MODEL_ID --out model-run.json
 ```
 
 Each role receives the same total output-token allowance in either protocol. Discussion gets three messages of `--message-tokens` each. Handoff gets one message at triple that cap. Both use the same `--commit-tokens` per role. Context length and input-token usage can differ. The default scripted policy uses the same greedy plan in both protocols and is intended for offline smoke runs.
+
+### Paired 24-seed eval
+
+Run both protocols on seeds 0–23. Fix one model ID across all seats and both protocols. With the caps below, each team has 4,608 output tokens per episode in either protocol. The full model run uses 432 calls.
+
+```sh
+mkdir -p runs/shared-dock
+PYTHONPATH=src python3 -m flock_flow run --protocol both --seed 0 --episodes 24 \
+  --message-tokens 384 --commit-tokens 384 --out runs/shared-dock/greedy.json
+PYTHONPATH=src python3 -m flock_flow run --protocol both --seed 0 --episodes 24 \
+  --message-tokens 384 --commit-tokens 384 --model MODEL_ID --out runs/shared-dock/model.json
+```
+
+Report the mean of the per-seed discussion-minus-handoff scores, along with each protocol’s valid-plan and optimal-plan rates. Keep the run JSON for inspecting individual seeds. The scripted control should average 94.60/100 in each protocol, with 100% valid plans and 66.7% optimal plans. Seed 0 should show 10 shipped points against an optimum of 19.
+
+### Other agent backends
 
 To use another model backend or your own policy, pass `--agent-command 'python3 path/to/agent.py'`. The runner starts the command once per turn and sends one JSON object on stdin.
 
