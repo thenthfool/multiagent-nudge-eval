@@ -2,6 +2,15 @@
 
 A **hillclimbable multi-agent evaluation and RL environment suite** built specifically for frontier training loops, **continual learning agents**, and agents equipped with **persistent scratchpad storage**.
 
+## Research context
+
+The upstream repository for this checkout is [Multiagent Nudge Eval](https://github.com/thenthfool/multiagent-nudge-eval). The Python package and CLI are named `continuum_eval`.
+
+In [Time of Their Own](https://foolzone.com/play/botisattva/#shared-grounding), a protected compute budget gives an agent room to choose its next action. Persistent memory lets it recover a promise or a correction together with its evidence across a reset. Continual learning asks whether it can apply the same procedure to a new situation and retain earlier skills. This suite provides controlled comparisons of context resets, bounded records, and learning across eras.
+
+- [Flockbench](https://github.com/thenthfool/flockbench) measures group outcomes in shared-resource games.
+- [Free Time Bench](https://github.com/thenthfool/freetimebench) studies single-agent choices during unassigned turns.
+
 ## Why `continuum-eval`?
 
 Most multi-agent benchmarks are static LLM-as-judge evaluations that labs cannot reliably hillclimb during RL or post-training. `continuum-eval` is designed from the ground up around four properties required for real training-time hillclimbing:
