@@ -5,10 +5,12 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
+from continuum_eval.seeds import SeedPolicy
 from continuum_eval.types import RegimeSpec
 
 # Eval seeds occupy [seed_offset + 50_000, ...) in ContinualHarness.
-# The training gym strictly constrains procedural train seeds to [0, 40_000).
+# The training gym strictly constrains procedural train seeds to [0, 40_000) unless
+# an explicit SeedPolicy is configured (which constrains final seeds to `train`).
 MAX_TRAIN_SEED_SPAN = 40_000
 
 
@@ -24,6 +26,7 @@ class RegimeSampler:
     env_name: str
     seed: int = 0
     difficulty: float = 0.5  # 0.0 (gentle) -> 1.0 (hard)
+    seed_policy: SeedPolicy | None = None
 
     def __post_init__(self) -> None:
         self._rng = random.Random(self.seed)
@@ -32,7 +35,10 @@ class RegimeSampler:
     def sample_seed(self, base_offset: int = 0) -> int:
         """Return a deterministic train-split seed guaranteed disjoint from eval splits."""
         self._counter += 1
-        local_seed = (self._counter * 131 + self._rng.randint(0, 997)) % MAX_TRAIN_SEED_SPAN
+        jitter = self._rng.randint(0, 997)
+        if self.seed_policy is not None:
+            return self.seed_policy.train_seed_for(self._counter, jitter)
+        local_seed = (self._counter * 131 + jitter) % MAX_TRAIN_SEED_SPAN
         return base_offset + local_seed
 
     def sample_regime(self, difficulty: float | None = None) -> RegimeSpec:

@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from continuum_eval.agent import Agent
 from continuum_eval.backends.base import LocalBackend
+from continuum_eval.checkpoints import PolicyRef
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import (
     AgentCapabilities,
@@ -223,6 +224,7 @@ class LocalModelAgent(Agent):
         *,
         use_scratchpad: bool = True,
         consolidate_fn: ConsolidateFn | None = None,
+        policy_ref: PolicyRef | None = None,
         max_tokens: int = 220,
         temperature: float = 0.0,
         max_context_turns: int = 4,
@@ -250,11 +252,19 @@ class LocalModelAgent(Agent):
         self.backend = backend
         self.use_scratchpad = use_scratchpad
         self._consolidate_fn = consolidate_fn
+        self.policy_ref: PolicyRef = policy_ref if policy_ref is not None else backend.active_policy_ref
         self.max_tokens = max_tokens
         self.temperature = temperature
         self.max_context_turns = max_context_turns
         self.telemetry = shared_telemetry if shared_telemetry is not None else PolicyTelemetry()
         self._history: list[dict[str, str]] = []
+
+    def set_policy_ref(self, policy_ref: PolicyRef) -> None:
+        """Advance an unfrozen agent to a newly promoted immutable PolicyRef."""
+        if self.frozen:
+            raise RuntimeError("Cannot change policy_ref on a frozen LocalModelAgent.")
+        policy_ref.verify_integrity()
+        self.policy_ref = policy_ref
 
     def reset_episode(self, agent_id: str, episode_meta: dict[str, Any]) -> None:
         _ = (agent_id, episode_meta)
@@ -283,6 +293,7 @@ class LocalModelAgent(Agent):
             {"role": "user", "content": user_text},
         ]
 
+        self.backend.ensure_policy_ref(self.policy_ref)
         res = self.backend.generate(
             messages,
             max_tokens=self.max_tokens,
@@ -349,17 +360,28 @@ class LocalModelAgent(Agent):
             return ConsolidationReport()
         return self._consolidate_fn(recent_trajectories, budget)
 
-    def clone_frozen(self) -> LocalModelAgent:
-        """Share the loaded backend without copying GPU weights; disable consolidation."""
+    def clone_with_policy_ref(
+        self,
+        policy_ref: PolicyRef,
+        *,
+        frozen: bool = True,
+        use_scratchpad: bool | None = None,
+    ) -> LocalModelAgent:
+        """Return a clone bound to a specific immutable PolicyRef (safe for historical probes)."""
         cloned = LocalModelAgent(
             name=self.name,
             backend=self.backend,
-            use_scratchpad=self.use_scratchpad,
-            consolidate_fn=None,
+            use_scratchpad=self.use_scratchpad if use_scratchpad is None else use_scratchpad,
+            consolidate_fn=None if frozen else self._consolidate_fn,
+            policy_ref=policy_ref,
             max_tokens=self.max_tokens,
             temperature=self.temperature,
             max_context_turns=self.max_context_turns,
             shared_telemetry=self.telemetry,
         )
-        cloned.frozen = True
+        cloned.frozen = frozen
         return cloned
+
+    def clone_frozen(self) -> LocalModelAgent:
+        """Share the resident backend while pinning this clone to its current immutable PolicyRef."""
+        return self.clone_with_policy_ref(self.policy_ref, frozen=True)

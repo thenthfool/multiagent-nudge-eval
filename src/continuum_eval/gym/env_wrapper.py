@@ -9,6 +9,7 @@ from continuum_eval.agent import Agent
 from continuum_eval.envs import make_env
 from continuum_eval.gym.population import PartnerPool
 from continuum_eval.gym.sampler import MAX_TRAIN_SEED_SPAN, RegimeSampler
+from continuum_eval.seeds import SeedPolicy
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import AgentTurn, Observation, RegimeSpec, StorageBudget
 
@@ -40,6 +41,7 @@ class GymConfig:
     hygiene_penalty_weight: float = 0.05
     difficulty: float = 0.5
     seed: int = 0
+    seed_policy: SeedPolicy | None = None
 
 
 class MultiAgentTrainingGym:
@@ -66,6 +68,7 @@ class MultiAgentTrainingGym:
             env_name=self.config.env_name,
             seed=self.config.seed,
             difficulty=self.config.difficulty,
+            seed_policy=self.config.seed_policy,
         )
         self.partner_pool = partner_pool or PartnerPool(
             env_name=self.config.env_name,
@@ -92,6 +95,9 @@ class MultiAgentTrainingGym:
 
     def _validate_train_seed(self, seed: int, regime: RegimeSpec) -> None:
         if not self.config.enforce_train_seed_guard:
+            return
+        if self.config.seed_policy is not None:
+            self.config.seed_policy.assert_in_band("train", seed)
             return
         rel = seed - regime.seed_offset
         if rel >= MAX_TRAIN_SEED_SPAN:

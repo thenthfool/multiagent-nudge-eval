@@ -11,12 +11,16 @@ from typing import Any
 
 from continuum_eval.agent import Agent
 from continuum_eval.agents.local_policy import LocalModelAgent, PolicyTelemetry
-from continuum_eval.backends.mlx_backend import MLXLocalBackend, MLXLoRAConsolidator
+from continuum_eval.backends.base import LocalBackend
+from continuum_eval.backends.mlx_backend import MLXLoRAConsolidator, TrainRunner
+from continuum_eval.checkpoints import CheckpointLedger, PolicyRef
 from continuum_eval.envs import default_curricula
+from continuum_eval.gating import ConsolidationGate, PromotionCoordinator
 from continuum_eval.gym.env_wrapper import GymConfig, MultiAgentTrainingGym
 from continuum_eval.gym.population import PartnerPool, PartnerPoolConfig
 from continuum_eval.gym.rollouts import GRPOBatcher, RolloutGroup
 from continuum_eval.harness import ContinualHarness, HarnessConfig
+from continuum_eval.seeds import DEFAULT_SEED_POLICY, SeedPolicy
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import (
     AgentCapabilities,
@@ -324,13 +328,18 @@ class LocalRFTGymTrainer:
 
     def __init__(
         self,
-        backend: MLXLocalBackend,
+        backend: LocalBackend,
         *,
         env_name: str = "commons_ledger",
         work_dir: str | Path = "runs/gym_rft",
         seed: int = 42,
         max_tokens: int = 128,
         temperature: float = 0.4,
+        use_scratchpad: bool = True,
+        seed_policy: SeedPolicy | None = None,
+        gate: ConsolidationGate | None = None,
+        ledger: CheckpointLedger | None = None,
+        train_runner: TrainRunner | None = None,
     ) -> None:
         self.backend = backend
         self.env_name = env_name
@@ -339,17 +348,49 @@ class LocalRFTGymTrainer:
         self.seed = seed
         self.max_tokens = max_tokens
         self.temperature = temperature
+        self.use_scratchpad = use_scratchpad
+        self.seed_policy = seed_policy or DEFAULT_SEED_POLICY
+        self.gate = gate
         self.pool = PartnerPool(env_name, seed=seed)
         self.gym = MultiAgentTrainingGym(
-            GymConfig(env_name=env_name, difficulty=0.5, seed=seed),
+            GymConfig(
+                env_name=env_name,
+                difficulty=0.5,
+                seed=seed,
+                seed_policy=self.seed_policy,
+            ),
             partner_pool=self.pool,
         )
         self.batcher = GRPOBatcher(self.gym)
+        self.ledger = ledger or CheckpointLedger(self.work_dir / "lora")
+        self.active_policy_ref: PolicyRef = self.ledger.initialize(backend.active_policy_ref)
         self.consolidator = MLXLoRAConsolidator(
             backend=backend,
             work_dir=self.work_dir / "lora",
+            ledger=self.ledger,
             min_episode_score=0.0,  # Advantage filter already selects winners
+            train_runner=train_runner,
         )
+
+    def _make_agent_for_ref(
+        self,
+        name: str,
+        policy_ref: PolicyRef,
+        *,
+        tel: PolicyTelemetry | None = None,
+        frozen: bool = False,
+    ) -> LocalModelAgent:
+        agent = LocalModelAgent(
+            name=name,
+            backend=self.backend,
+            use_scratchpad=self.use_scratchpad,
+            policy_ref=policy_ref,
+            max_tokens=self.max_tokens,
+            temperature=0.0 if frozen else self.temperature,
+            shared_telemetry=tel,
+        )
+        agent.frozen = frozen
+        return agent
 
     def run_round(
         self,
@@ -361,14 +402,13 @@ class LocalRFTGymTrainer:
         lora_iters: int = 4,
         train_lora: bool = True,
     ) -> dict[str, Any]:
+        self.active_policy_ref = self.ledger.load_active(verify=True)
         tel = PolicyTelemetry()
-        agent = LocalModelAgent(
-            name=f"rft_r{round_index}",
-            backend=self.backend,
-            use_scratchpad=True,
-            max_tokens=self.max_tokens,
-            temperature=self.temperature,
-            shared_telemetry=tel,
+        agent = self._make_agent_for_ref(
+            f"rft_r{round_index}",
+            self.active_policy_ref,
+            tel=tel,
+            frozen=False,
         )
 
         groups: list[RolloutGroup] = []
@@ -400,13 +440,56 @@ class LocalRFTGymTrainer:
         jsonl_path = self.work_dir / f"grpo_round_{round_index:03d}.jsonl"
         exported = self.batcher.export_grpo_jsonl(groups, jsonl_path)
 
+        promoted = False
+        gate_decision_dict: dict[str, Any] | None = None
+        replay_manifest: dict[str, Any] = {}
         consol_report = None
+
         if train_lora and winners:
-            consol_report = self.consolidator(
-                winners,
-                ConsolidationBudget(max_update_steps=lora_iters, max_replay_episodes=16),
-            )
-            self.pool.add_snapshot(f"rft_r{round_index}", agent)
+            budget = ConsolidationBudget(max_update_steps=lora_iters, max_replay_episodes=16)
+            if self.gate is not None:
+                coordinator = PromotionCoordinator(
+                    ledger=self.ledger,
+                    gate=self.gate,
+                    build_agent_for_ref=lambda ref: self._make_agent_for_ref(
+                        f"gate_{ref.checkpoint_id}", ref, frozen=True
+                    ),
+                )
+                outcome = coordinator.run_update(
+                    winners,
+                    budget,
+                    stage_fn=lambda trajs, b, parent_ref: self.consolidator.stage_candidate(
+                        trajs, b, parent_ref=parent_ref
+                    ),
+                )
+                consol_report = outcome.consolidation_report
+                replay_manifest = outcome.replay_manifest
+                promoted = outcome.promoted
+                self.active_policy_ref = outcome.active_ref
+                gate_decision_dict = (
+                    outcome.gate_decision.to_dict() if outcome.gate_decision is not None else None
+                )
+            else:
+                parent_ref = self.active_policy_ref
+                cand_ref, consol_report, replay_manifest = self.consolidator.stage_candidate(
+                    winners, budget, parent_ref=parent_ref
+                )
+                if cand_ref is not None and consol_report.parameters_updated:
+                    self.active_policy_ref = self.ledger.record_promotion_decision(
+                        parent_ref=parent_ref,
+                        candidate_ref=cand_ref,
+                        decision={"accepted": True, "reason": "ungated_rft_round"},
+                        replay_manifest=replay_manifest,
+                        seed_policy_sha256=self.seed_policy.fingerprint(),
+                    )
+                    promoted = True
+
+            if promoted:
+                self.backend.ensure_policy_ref(self.active_policy_ref)
+                pinned_snap = self._make_agent_for_ref(
+                    f"rft_r{round_index}", self.active_policy_ref, frozen=True
+                )
+                self.pool.add_snapshot(f"rft_r{round_index}", pinned_snap)
 
         mean_score = sum(g.mean_score for g in groups) / max(1, len(groups))
         return {
@@ -415,6 +498,11 @@ class LocalRFTGymTrainer:
             "exported_trajectories": exported,
             "jsonl_path": str(jsonl_path),
             "winners_selected": len(winners),
-            "lora_updated": bool(consol_report and consol_report.parameters_updated),
+            "lora_updated": promoted,
+            "promoted": promoted,
+            "active_policy_ref": self.active_policy_ref.to_dict(),
+            "gate_decision": gate_decision_dict,
+            "replay_manifest": replay_manifest,
+            "seed_policy_sha256": self.seed_policy.fingerprint(),
             "policy_telemetry": tel.to_dict(),
         }
