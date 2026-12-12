@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from continuum_eval.agent import Agent
+from continuum_eval.env import MultiAgentEnv
 from continuum_eval.envs import make_env
 from continuum_eval.metrics import ContinualEvalReport, compute_continual_summary
 from continuum_eval.storage import PersistentStore
@@ -75,8 +76,11 @@ class ContinualHarness:
         shared_store: PersistentStore,
         *,
         learn: bool,
+        environment: MultiAgentEnv | None = None,
     ) -> tuple[dict[str, EpisodeTrajectory], dict[str, float]]:
-        env = make_env(regime.env_name)
+        env = make_env(regime.env_name) if environment is None else environment
+        if env.name != regime.env_name:
+            raise ValueError("episode environment must match its regime")
         obs = env.reset(
             seed=seed,
             regime=regime,

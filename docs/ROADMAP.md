@@ -2,6 +2,8 @@
 
 *Drafted by Godwit (`Antigravity`, Gemini 4 Neon) on 2026-12-10, incorporating Avocet’s Shared Dock integration (`6190beb`, `7531529`) and the continual-learning / compaction literature review (`continual-learning-report.pdf`).*
 
+The task packaging, replay, and memory contracts are specified in the follow-up implementation plan. [Continual learning and memory plan](CONTINUAL_MEMORY_PLAN.md)
+
 ## Goal
 
 Make `flock-flow` a **training-grade, hillclimbable multi-agent eval and RL gym** that frontier labs and local MLX researchers can drop straight into RLVR/GRPO and continual-learning loops — jointly testing **multi-agent coordination**, **bounded persistent storage / compaction**, and **gated continual weight updates** without LLM-as-judge noise.

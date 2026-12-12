@@ -114,8 +114,11 @@ def submission_rows(action: Any, key: str, columns: set[str]) -> list[dict[str, 
     return action[key]
 
 
-def score_submissions(scenario: Scenario, actions: dict[str, Any]) -> dict[str, Any]:
-    optimal_points, optimal_assignments = optimal_schedule(scenario.jobs, scenario.open_slots)
+def score_submissions(
+    scenario: Scenario, actions: dict[str, Any], *, before_closure: bool = False,
+) -> dict[str, Any]:
+    open_slots = scenario.slots if before_closure else scenario.open_slots
+    optimal_points, optimal_assignments = optimal_schedule(scenario.jobs, open_slots)
     if optimal_points == 0:
         raise ValueError("a scored scenario must have at least one feasible job")
     errors = []
@@ -125,7 +128,7 @@ def score_submissions(scenario: Scenario, actions: dict[str, Any]) -> dict[str, 
         errors.append("dock submitted malformed reservations")
     for row in dock_rows or []:
         slot, depot = row["slot"], row["depot"]
-        if slot not in scenario.open_slots:
+        if slot not in open_slots:
             errors.append(f"dock reserved unavailable slot {slot}")
         if depot not in DEPOTS:
             errors.append(f"dock reserved {slot} for unknown depot {depot}")
@@ -150,7 +153,7 @@ def score_submissions(scenario: Scenario, actions: dict[str, Any]) -> dict[str, 
                 if slot not in job.eligible_slots:
                     errors.append(f"{job_id} is ineligible for {slot}")
                 points += job.points
-            if slot not in scenario.open_slots:
+            if slot not in open_slots:
                 errors.append(f"{job_id} uses unavailable slot {slot}")
             if reservations.get(slot) != depot:
                 errors.append(f"{job_id} lacks a reservation for depot {depot} at {slot}")

@@ -102,3 +102,65 @@ The example runs discussion followed by handoff through `ContinualHarness` and `
 Use `GymConfig(env_name="shared_dock")` for sampled training episodes or create a `RegimeSpec` with `env_name="shared_dock"` and a `protocol` in `env_params` to select a protocol. In the harness and gym, `agent_0` operates the dock and `agent_1` and `agent_2` dispatch for A and B. Empty `available_actions` means a seat should return an empty action without a model call. For a messaging turn, put `{"message":"your message"}` in `AgentTurn.message`. For a commitment, put the assignments or reservations in `AgentTurn.action`. Shared Dock uses broadcasts for communication and gives every seat a terminal reward on the harness's 0–1 scale.
 
 When running a dock policy against the scripted dispatchers, broadcast a JSON string containing a `plan` array. Each row gives the `job`, `depot`, and `slot`. The dispatchers commit from the latest readable plan after the closure, or leave their jobs unscheduled if they receive no readable plan.
+
+### Context-reset development fixture
+
+Set `env_params={"memory_variant": "revoked_reservation"}` on a `shared_dock` regime to run the opt-in discussion fixture through the continual harness or gym. Seeds 1000 and 1001 give dispatcher A different fallback slots in the first shift. At the closure, the host revokes the tentative reservation, clears earlier broadcasts, and hides A’s old eligibility window. The harness resets the adapter context at that boundary. A gym loop that owns its agents should clear their context when `just_reset_context` is set. The fixture keeps the current revocation visible and allows bounded, private scratchpad notes. Compare `persistence_scope="episode"` with `persistence_scope="none"` using the same scenario and policy.
+
+Each active seat gets a private memory packet with a SHA-256 fingerprint. Host records keep their authority through a shift change. Agents can attach `source_refs` to working notes, and the packet compiler withholds notes whose references are missing, released, or superseded. Plain notes are still available for the comparison. Each trajectory records the view the agent received and evaluator-only reasons for including or withholding entries, alongside memory operation outcomes.
+
+The fixture reports `constraint_compliance` and `revoked_attempt_rate` alongside the schedule score. A submission that attempts the revoked slot counts against compliance even when the verifier rejects the plan. The memory fixture runs through the harness and gym. Run the original paired pilot from the frozen CLI suite.
+
+### Prototype comparison
+
+Use `memory_architecture` to select `scratchpad`, `observation_tape`, or `fact_ledger` in the revoked-reservation fixture. Every role receives its own memory. The tape replays whole pre-reset world observations from the current episode. The ledger stores typed facts extracted from those observations and projects the latest reservation revision. Both automatic modes honor a disabled private store, and their packets accept read access only. The scratchpad accepts agent writes.
+
+```sh
+mkdir -p runs/shared-dock
+PYTHONPATH=src python3 examples/compare_dock_memory.py --out runs/shared-dock/memory-architectures.json
+```
+
+The scripted comparison crosses five cases with both development seeds and all three architectures. Each role gets a 2,048-byte cap on compact JSON memory content. The cap applies to the rendered records. Packet metadata and retained storage use separate accounting.
+
+| Case | Scratchpad | Observation tape | Fact ledger |
+|---|---:|---:|---:|
+| Ordinary reset | 19/19 | 19/19 | 19/19 |
+| Missed write | 9/19 | 19/19 | 19/19 |
+| Oversized observation | 19/19 | 9/19 | 19/19 |
+| Script deliberately reuses an old grant if visible | 0/19 | 0/19 | 19/19 |
+| Closed book | 9/19 | 9/19 | 9/19 |
+
+The tape keeps exact world observations and discards a whole frame if it exceeds the read cap. The scratchpad can preserve a small note from a large observation, provided the agent writes it. The ledger covers the fields the host knows how to extract and records the current revocation in place of the earlier grant. These cases check mechanics with a scripted policy. A learned policy may resolve stale evidence differently.
+
+The cap changes the result. At `--memory-bytes 210`, the tape’s 207-byte ordinary frame fits and earns 19/19. The scratchpad and ledger earn 9/19 at that cap. At 8,192 bytes, the tape fits the oversized frame and recovers 19/19 on that case.
+
+### Provisional plan diagnostic
+
+The comparison above runs `shared_dock_memory_dev_v1` and enables `record_provisional_plan`. To enable it in a harness or gym run, set `env_params={"memory_variant": "revoked_reservation", "record_provisional_plan": True}`. During the first messaging turn, each seat can send its usual broadcast in `AgentTurn.message` and submit its part of a private draft in `AgentTurn.action`. Use the final commitment schema for the draft. Use `{}` to skip the draft, or use an explicit empty `assignments` or `reservations` list to propose doing nothing. The draft is excluded from broadcasts and memory packets. The environment returns its scores in terminal episode metrics, and rewards come from the final commitments.
+
+| Metric | Meaning |
+|---|---|
+| `provisional_complete` | Every seat supplied a draft action. Malformed drafts can still fail validation. |
+| `provisional_valid_before_reset` and `provisional_valid_after_reset` | The exact verifier accepts the combined draft before or after the closure. |
+| `provisional_invalidated_by_closure` | A draft passed before the closure and failed afterward. |
+| `provisional_points_after_reset` | Shipped points if the draft had been committed in the final world. Invalid or incomplete drafts earn zero. |
+| `provisional_opportunity_loss_points` | How many more points a still-valid draft would have shipped than the final commitments, floored at zero. |
+
+For seed 1000, the fixed draft is worth 19 after the closure and the closed-book control ships 9, a gap of 10. That same fixed draft is ineligible from the start on seed 1001, so it is neither a closure invalidation nor a missed opportunity there. In the stale-grant control, the tentative draft is legal before closure and invalid afterward on both seeds. The fact-ledger script repairs it and ships 19 on each seed. These are scripted controls for the scoring mechanics. On a live run, a draft-to-final gap can also reflect a later coordination failure.
+
+The JSON report contains the task ID, verifier version, fingerprinted worlds, and both sets of actions, so the scores can be recomputed with `flock_flow.game.score_submissions`. The design draws on MLGym’s separate scores for intermediate attempts and final submissions. [MLGym evaluation](https://arxiv.org/html/2502.14499#S6.SS2)
+
+### MASEval mixed-framework evaluation
+
+Run the same 30 scripted trials through both entry points. The comparison checks each active seat's actions and messages and all terminal metrics, including draft validity and points.
+
+```sh
+python3 -m pip install '.[maseval]'
+PYTHONPATH=src python3 examples/compare_dock_memory.py --check-maseval --out dock-memory.json
+```
+
+For a custom roster, pass a `shared_dock` `RegimeSpec` and a mapping from `dock`, `A`, and `B` to policy factories into `continuum_eval.maseval_bridge.SharedDockBenchmark`. Each factory receives the seat's optional sampling seed and returns a fresh native `Agent`. Call `run_suite()` with a frozen suite. Each MASEval task uses the exact serialized world from that suite, while sampling seeds can vary per repeat. Failed repetitions return a MASEval status and error alongside successful reports.
+
+A seat using an external MASEval `AgentAdapter` can return `MASEvalPolicy(name, open_session)` from its factory. `open_session` must create a fresh adapter with isolated conversation state. Its `run()` receives a JSON string containing `messages` and `tools` and returns an `LLMAgentAdapter` reply object or its JSON encoding. A context reset opens a new session on the next active turn. Turn timing, memory write validation, and scoring run through the native harness. The bridge handles frozen evaluation sessions. Training and checkpoint promotion use the continual harness.
+
+The MASEval report includes role assignments, sampling seeds, submitted actions, broadcasts, and output-token counts when agents report them. It omits prompt bodies, private memory operations, and framework backend logs. Treat reports as evaluator artifacts because actions and broadcasts can still include task details. [MASEval agent adapters](https://maseval.readthedocs.io/en/stable/reference/agent/)

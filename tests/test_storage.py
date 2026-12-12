@@ -77,3 +77,30 @@ def test_persistence_scopes_and_snapshot_isolation() -> None:
     life_store.on_boundary("era")
     assert era_store.read("k") is None
     assert life_store.read("k") == "v"
+
+
+def test_archive_refs_survive_snapshots_without_rebinding_to_new_events() -> None:
+    store = PersistentStore("priv_A", StorageBudget(persistence_scope="episode"))
+    first = store.put_standing_record("slot", "tentative")
+    before_reset = store.snapshot()
+    assert first.event_id == "priv_A:0:e1"
+
+    store.on_boundary("episode")
+    second = store.put_standing_record("slot", "revoked")
+    assert second.event_id == "priv_A:1:e1"
+    assert store.get_event(first.event_id) is None
+    assert store.clone().get_event(second.event_id) == second
+
+    peer = PersistentStore("priv_B")
+    peer.put_standing_record("slot", "peer observation")
+    assert peer.get_event(second.event_id) is None
+
+    store.restore(before_reset)
+    third = store.put_standing_record("slot", "corrected")
+    assert third.event_id == "priv_A:2:e1"
+    assert third.supersedes_event_id == first.event_id
+    assert store.get_event(first.event_id) == first
+    assert store.get_event(second.event_id) is None
+    assert store.apply(MemoryOp("private", "write", "claim", "core", authority="persona_core"), "A") == (
+        False, "authority_violation",
+    )

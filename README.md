@@ -2,6 +2,15 @@
 
 A **hillclimbable multi-agent evaluation and RL environment suite** built specifically for frontier training loops, **continual learning agents**, and agents equipped with **persistent scratchpad storage**.
 
+## Research context
+
+The upstream repository for this checkout is [Multiagent Nudge Eval](https://github.com/thenthfool/multiagent-nudge-eval). The Python package and CLI are named `continuum_eval`.
+
+In [Time of Their Own](https://foolzone.com/play/botisattva/#shared-grounding), a protected compute budget gives an agent room to choose its next action. Persistent memory lets it recover a promise or a correction together with its evidence across a reset. Continual learning asks whether it can apply the same procedure to a new situation and retain earlier skills. This suite provides controlled comparisons of context resets, bounded records, and learning across eras.
+
+- [Flockbench](https://github.com/thenthfool/flockbench) measures group outcomes in shared-resource games.
+- [Free Time Bench](https://github.com/thenthfool/freetimebench) studies single-agent choices during unassigned turns.
+
 ## Why `continuum-eval`?
 
 Most multi-agent benchmarks are static LLM-as-judge evaluations that labs cannot reliably hillclimb during RL or post-training. `continuum-eval` is designed from the ground up around four properties required for real training-time hillclimbing:
@@ -50,6 +59,16 @@ PYTHONPATH=src python3 examples/llm_continual_loop.py --task shared-dock
 PYTHONPATH=src python3 -m flock_flow run --episodes 24 --out dock-run.json
 PYTHONPATH=src python3 -m flock_flow replay dock-run.json --seed 0 --protocol discussion
 ```
+
+Compare three memory architectures on the Shared Dock reset cases and verify whether the team followed through on a still-usable draft.
+
+```bash
+PYTHONPATH=src python3 examples/compare_dock_memory.py --out dock-memory.json
+```
+
+The report includes the frozen development worlds, provisional plans, final commitments, and per-seed scores. See the [Shared Dock diagnostic guide](docs/SHARED_DOCK.md#provisional-plan-diagnostic).
+
+To run the same trials through the optional MASEval bridge, install `pip install '.[maseval]'` and add `--check-maseval`. See [mixed-framework evaluation](docs/SHARED_DOCK.md#maseval-mixed-framework-evaluation).
 
 Export RLVR JSONL trajectories for offline/online RL training:
 
@@ -119,6 +138,7 @@ Pinned optional dependency lockfiles are provided in [`requirements-dev.txt`](re
 
 - [`docs/DESIGN.md`](docs/DESIGN.md) — Eval design principles, Three-Store model, and anti-Goodharting threat model.
 - [`docs/TRAINING_GYM.md`](docs/TRAINING_GYM.md) — Multi-agent RL training gym (`MultiAgentTrainingGym`, `RegimeSampler`, `PartnerPool`, `GRPOBatcher`, CPU & MLX RFT/LoRA trainers).
+- [Continual learning and memory plan](docs/CONTINUAL_MEMORY_PLAN.md)
 - [`docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md`](docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md) — Detailed architectural trade-offs for bounded scratchpads vs. RAG/long-context and replay vs. adapter-isolation/EWC continual learning.
 - [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) — Local model benchmarking guide (MLX, Ollama, llama.cpp, Inkling 2 Mini) and Apple Silicon baseline results.
 - [`docs/TRAINING_INTEGRATION.md`](docs/TRAINING_INTEGRATION.md) — Wiring `continuum-eval` into RLVR (GRPO/PPO), continual LoRA consolidation, and tool-calling LLM harnesses.

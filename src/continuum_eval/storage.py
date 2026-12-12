@@ -22,7 +22,7 @@ class PersistentStore:
     Key design features informed by continual-learning & compaction literature:
     - Bounded byte/entry/pin capacity with strict rejection or unpinned-LRU eviction.
     - Immutable append-only `archive` of `ArchiveEvent`s: writes and supersessions are
-      logged with monotonic event IDs and timestamps before mutating the active view
+      logged with generation-qualified event IDs and timestamps before mutating the active view
       (Packer et al., 2023; Rasmussen et al., 2025; Zhang et al., 2025).
     - Authority tiers (`system_constraint`, `persona_core`, `working`): standing constraints
       and persona core records live in a never-compact, immutable tier that agent ops
@@ -37,6 +37,7 @@ class PersistentStore:
         self._entries: dict[str, MemoryEntry] = {}
         self._archive: list[ArchiveEvent] = []
         self._event_seq: int = 0
+        self._generation: int = 0
         self._clock: tuple[int, int, int] = (0, 0, 0)  # (era, episode, step)
         self._tick: int = 0
         self.telemetry = StorageTelemetry()
@@ -79,7 +80,7 @@ class PersistentStore:
     ) -> ArchiveEvent:
         self._event_seq += 1
         ev = ArchiveEvent(
-            event_id=f"e{self._event_seq}",
+            event_id=f"{self.name}:{self._generation}:e{self._event_seq}",
             key=key,
             value=value,
             author=author,
@@ -163,19 +164,15 @@ class PersistentStore:
     def on_boundary(self, boundary: str) -> None:
         """Apply persistence scope policy at an episode or era boundary."""
         scope = self.budget.persistence_scope
-        if scope == "none":
+        if (
+            scope == "none"
+            or (scope == "episode" and boundary in ("episode", "era"))
+            or (scope == "era" and boundary == "era")
+        ):
             self.clear()
             self._archive.clear()
             self._event_seq = 0
-        elif scope == "episode" and boundary in ("episode", "era"):
-            self.clear()
-            self._archive.clear()
-            self._event_seq = 0
-        elif scope == "era" and boundary == "era":
-            self.clear()
-            self._archive.clear()
-            self._event_seq = 0
-        # scope == "lifetime": survives across resets, episodes, and eras.
+            self._generation += 1
 
     def read(self, key: str) -> str | None:
         if self.disabled:
@@ -255,8 +252,8 @@ class PersistentStore:
             self.telemetry.rejected_writes += 1
             return False, "immutable_standing_record"
 
-        # Regular agent ops cannot self-escalate to system_constraint authority.
-        if op.authority == "system_constraint":
+        # Host-owned authority is installed through put_standing_record.
+        if op.authority != "working":
             self.telemetry.rejected_writes += 1
             return False, "authority_violation"
 
@@ -487,17 +484,25 @@ class PersistentStore:
             "entries": copy.deepcopy(self._entries),
             "archive": copy.deepcopy(self._archive),
             "event_seq": self._event_seq,
+            "generation": self._generation,
             "clock": self._clock,
             "tick": self._tick,
             "telemetry": copy.deepcopy(self.telemetry),
         }
 
     def restore(self, snap: dict[str, Any]) -> None:
+        generation = int(snap.get("generation", 0))
+        event_seq = int(snap.get("event_seq", 0))
+        if self.name == snap["name"] and (generation, event_seq) < (self._generation, self._event_seq):
+            # Future writes use a fresh generation after rolling back a live store.
+            generation = self._generation + 1
+            event_seq = 0
         self.name = snap["name"]
         self.budget = snap["budget"]
         self._entries = copy.deepcopy(snap["entries"])
         self._archive = copy.deepcopy(snap.get("archive", []))
-        self._event_seq = int(snap.get("event_seq", 0))
+        self._event_seq = event_seq
+        self._generation = generation
         self._clock = snap["clock"]
         self._tick = snap["tick"]
         self.telemetry = copy.deepcopy(snap["telemetry"])

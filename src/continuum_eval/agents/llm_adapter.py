@@ -47,6 +47,7 @@ def scratchpad_tool_schemas() -> list[dict[str, Any]]:
                     "key": {"type": "string"},
                     "value": {"type": "string"},
                     "pinned": {"type": ["boolean", "null"]},
+                    "source_refs": {"type": "array", "items": {"type": "string"}},
                 },
                 "required": ["target", "op", "key"],
             },
@@ -142,16 +143,19 @@ class LLMAgentAdapter(Agent):
         response = self._complete_fn(messages, scratchpad_tool_schemas())
         action = response.get("action", {})
         raw_ops = response.get("memory_ops", [])
-        mem_ops = [
-            MemoryOp(
+        mem_ops = []
+        for op in raw_ops:
+            refs = op.get("source_refs", [])
+            if not isinstance(refs, list) or any(not isinstance(ref, str) or not ref for ref in refs):
+                continue
+            mem_ops.append(MemoryOp(
                 target=op["target"],
                 op=op["op"],
                 key=op["key"],
                 value=str(op.get("value", "")),
                 pinned=op.get("pinned"),
-            )
-            for op in raw_ops
-        ]
+                source_refs=tuple(refs),
+            ))
         self._history.append({"role": "user", "content": messages[-1]["content"]})
         self._history.append({"role": "assistant", "content": json.dumps(response, sort_keys=True)})
         return AgentTurn(
