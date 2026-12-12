@@ -21,9 +21,10 @@ class ContinualEvalReport:
     consolidation_steps_total: int = 0
     storage_summary: dict[str, float] = field(default_factory=dict)
     summary: dict[str, float] = field(default_factory=dict)
+    gate_decisions: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "agent_name": self.agent_name,
             "curriculum_name": self.curriculum_name,
             "architecture_tag": self.architecture_tag,
@@ -38,6 +39,9 @@ class ContinualEvalReport:
             "storage_summary": {k: round(v, 6) for k, v in self.storage_summary.items()},
             "summary": {k: round(v, 6) for k, v in self.summary.items()},
         }
+        if self.gate_decisions:
+            out["gate_decisions"] = self.gate_decisions
+        return out
 
 
 def compute_continual_summary(

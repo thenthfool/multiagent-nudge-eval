@@ -12,6 +12,7 @@ from maseval import AgentAdapter
 from continuum_eval import RegimeSpec
 from continuum_eval.envs.shared_dock import SharedDockPartner, revoked_reservation_scenario
 from continuum_eval.maseval_bridge import MASEvalPolicy, SharedDockBenchmark
+from continuum_eval.seeds import DEFAULT_SEED_POLICY
 from examples.compare_dock_memory import compare
 from flock_flow.artifacts import freeze_suite
 
@@ -76,3 +77,19 @@ def test_mixed_roster_resets_external_agent_without_publishing_its_prompts():
     configurations = [report["config"]["environment"] for report in reports]
     assert [config["world_seed"] for config in configurations] == [1000, 1000]
     assert configurations[0]["roster"]["A"]["sampling_seed"] != configurations[1]["roster"]["A"]["sampling_seed"]
+
+
+def test_maseval_checks_the_named_world_seed_band():
+    suite = freeze_suite([revoked_reservation_scenario(1000)])
+    regime = RegimeSpec("seed_check", "shared_dock", "Seed check", {})
+    roster = dict.fromkeys(("dock", "A", "B"), scripted)
+    dev_report, = SharedDockBenchmark(
+        regime, roster, seed_band="shared_dock_memory_dev", progress_bar=False,
+    ).run_suite(suite)
+    assert dev_report["status"] == "success"
+    assert dev_report["eval"][0]["seed_policy_sha256"] == DEFAULT_SEED_POLICY.fingerprint()
+    final_report, = SharedDockBenchmark(
+        regime, roster, seed_band="final_eval", progress_bar=False,
+    ).run_suite(suite)
+    assert final_report["status"] == "setup_failed"
+    assert "belongs to 'shared_dock_memory_dev'" in final_report["error"]["error_message"]

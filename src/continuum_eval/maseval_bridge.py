@@ -13,6 +13,7 @@ from continuum_eval.agent import Agent
 from continuum_eval.agents.llm_adapter import LLMAgentAdapter
 from continuum_eval.envs.shared_dock import ROLES_BY_AGENT, SharedDockEnv
 from continuum_eval.harness import ContinualHarness, HarnessConfig
+from continuum_eval.seeds import DEFAULT_SEED_POLICY
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import AgentTurn, EpisodeTrajectory, Observation, RegimeSpec
 from flock_flow.artifacts import VERIFIER_VERSION, fingerprint, parse_scenario, suite_scenarios
@@ -108,6 +109,7 @@ class SharedDockBenchmark(Benchmark):
         roster: Mapping[str, Callable[[int | None], Agent]],
         *,
         config: HarnessConfig | None = None,
+        seed_band: str | None = None,
         **benchmark_options: Any,
     ) -> None:
         if regime.env_name != "shared_dock":
@@ -117,6 +119,12 @@ class SharedDockBenchmark(Benchmark):
         self.regime = regime
         self.roster = dict(roster)
         self.harness = ContinualHarness(config)
+        if self.harness.config.seed_policy is not None and seed_band is None:
+            raise ValueError("a Shared Dock seed policy requires a named seed_band")
+        self.seed_band = seed_band
+        self.seed_policy = self.harness.config.seed_policy or DEFAULT_SEED_POLICY
+        if self.seed_band is not None:
+            self.seed_policy.band(self.seed_band)
         super().__init__(**benchmark_options)
 
     def run_suite(self, suite: dict[str, Any]) -> list[dict[str, Any]]:
@@ -132,7 +140,10 @@ class SharedDockBenchmark(Benchmark):
         return self.run(tasks, agent_data={})
 
     def setup_environment(self, agent_data, task, seed_generator):
-        return _DockEnvironment(task.environment_data)
+        environment = _DockEnvironment(task.environment_data)
+        if self.seed_band is not None:
+            self.seed_policy.assert_in_band(self.seed_band, environment.state.seed)
+        return environment
 
     def setup_agents(self, agent_data, environment, task, user, seed_generator):
         for seat, role in ROLES_BY_AGENT.items():
@@ -169,4 +180,6 @@ class SharedDockBenchmark(Benchmark):
             "regime": asdict(self.regime),
             "private_budget": asdict(config.private_budget),
             "shared_budget": asdict(config.shared_budget),
+            "seed_band": self.seed_band,
+            "seed_policy_sha256": self.seed_policy.fingerprint() if self.seed_band is not None else None,
         }]

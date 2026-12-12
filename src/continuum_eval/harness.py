@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from continuum_eval.agent import Agent
+from continuum_eval.agents.local_policy import LocalModelAgent
+from continuum_eval.backends.mlx_backend import MLXLoRAConsolidator
 from continuum_eval.env import MultiAgentEnv
 from continuum_eval.envs import make_env
+from continuum_eval.gating import ConsolidationGate, PromotionCoordinator
 from continuum_eval.metrics import ContinualEvalReport, compute_continual_summary
+from continuum_eval.seeds import SeedPolicy
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import (
     ConsolidationBudget,
@@ -56,6 +61,8 @@ class HarnessConfig:
     base_seed: int = 0
     export_rlvr_path: str | None = None
     skip_redundant_static_probes: bool = True
+    seed_policy: SeedPolicy | None = None
+    consolidation_gate: ConsolidationGate | None = None
 
 
 class ContinualHarness:
@@ -173,11 +180,15 @@ class ContinualHarness:
         telemetry_acc: dict[str, float] | None = None,
     ) -> float:
         """Evaluate frozen clones on disjoint held-out seeds without mutating live state."""
-        seed_base = (
-            self.config.base_seed
-            + regime.seed_offset
-            + (90_000 if cross_play else 50_000)
-        )
+        if self.config.seed_policy is not None:
+            band = "cross_play_eval" if cross_play else "final_eval"
+            seed_base = self.config.seed_policy.episode_seed(band, era_index=era_index, episode_index=0)
+        else:
+            seed_base = (
+                self.config.base_seed
+                + regime.seed_offset
+                + (90_000 if cross_play else 50_000)
+            )
         scores: list[float] = []
         env_template = make_env(regime.env_name)
         dummy_stores = {
@@ -195,7 +206,13 @@ class ContinualHarness:
         agent_ids = env_template.agent_ids()
 
         for ep in range(regime.eval_episodes):
-            ep_seed = seed_base + ep
+            if self.config.seed_policy is not None:
+                band = "cross_play_eval" if cross_play else "final_eval"
+                ep_seed = self.config.seed_policy.episode_seed(
+                    band, era_index=era_index, episode_index=ep
+                )
+            else:
+                ep_seed = seed_base + ep
             eval_agents: dict[str, Agent] = {}
             eval_priv: dict[str, PersistentStore] = {}
 
@@ -299,6 +316,7 @@ class ContinualHarness:
         train_curves: dict[str, list[float]] = {}
         consolidation_steps_total = 0
         exported_records: list[dict] = []
+        gate_decisions: list[dict[str, Any]] = []
 
         # Fast exact path for static, episode-scoped agents whose weights and
         # episode-start stores are invariant across eras (avoids 3-5x redundant LLM calls).
@@ -360,7 +378,12 @@ class ContinualHarness:
                     store.on_boundary("episode")
                 live_shared.on_boundary("episode")
 
-                ep_seed = self.config.base_seed + regime.seed_offset + ep
+                if self.config.seed_policy is not None:
+                    ep_seed = self.config.seed_policy.episode_seed(
+                        "train", era_index=i, episode_index=ep
+                    )
+                else:
+                    ep_seed = self.config.base_seed + regime.seed_offset + ep
                 trajs, metrics = self.run_episode(
                     regime=regime,
                     era_index=i,
@@ -385,19 +408,17 @@ class ContinualHarness:
                     and (ep + 1) % self.config.consolidate_every_n_episodes == 0
                 ):
                     for aid in agent_ids:
-                        rep = live_agents[aid].consolidate(
-                            recent_by_agent[aid], self.config.consolidation_budget
+                        consolidation_steps_total += self._consolidate_agent(
+                            aid, live_agents, recent_by_agent[aid], gate_decisions
                         )
-                        consolidation_steps_total += rep.update_steps_used
                         recent_by_agent[aid] = []
 
             # End-of-era consolidation on any remaining trajectories.
             for aid in agent_ids:
                 if recent_by_agent[aid]:
-                    rep = live_agents[aid].consolidate(
-                        recent_by_agent[aid], self.config.consolidation_budget
+                    consolidation_steps_total += self._consolidate_agent(
+                        aid, live_agents, recent_by_agent[aid], gate_decisions
                     )
-                    consolidation_steps_total += rep.update_steps_used
                     recent_by_agent[aid] = []
 
             train_curves[regime.era_id] = era_curve
@@ -475,4 +496,53 @@ class ContinualHarness:
             consolidation_steps_total=consolidation_steps_total,
             storage_summary=storage_summary,
             summary=summary,
+            gate_decisions=gate_decisions,
         )
+
+    def _consolidate_agent(
+        self,
+        aid: str,
+        live_agents: dict[str, Agent],
+        recent_trajectories: list[EpisodeTrajectory],
+        gate_decisions: list[dict[str, Any]],
+    ) -> int:
+        """Run bounded consolidation, staging and gating updates when a ConsolidationGate is set."""
+        agent = live_agents[aid]
+        gate = self.config.consolidation_gate
+        budget = self.config.consolidation_budget
+
+        if gate is None:
+            rep = agent.consolidate(recent_trajectories, budget)
+            return rep.update_steps_used
+
+        if (
+            isinstance(agent, LocalModelAgent)
+            and isinstance(agent._consolidate_fn, MLXLoRAConsolidator)
+        ):
+            consolidator = agent._consolidate_fn
+            coordinator = PromotionCoordinator(
+                ledger=consolidator.ledger,
+                gate=gate,
+                build_agent_for_ref=lambda ref: agent.clone_with_policy_ref(ref, frozen=True),
+            )
+            outcome = coordinator.run_update(
+                recent_trajectories,
+                budget,
+                stage_fn=lambda trajs, b, parent_ref: consolidator.stage_candidate(
+                    trajs, b, parent_ref=parent_ref
+                ),
+                on_promoted=lambda ref: agent.set_policy_ref(ref),
+            )
+            if outcome.gate_decision is not None or not outcome.consolidation_report.parameters_updated:
+                gate_decisions.append({"agent_id": aid, **outcome.to_dict()})
+            return outcome.consolidation_report.update_steps_used
+
+        candidate = copy.deepcopy(agent)
+        rep = candidate.consolidate(recent_trajectories, budget)
+        if not rep.parameters_updated:
+            return rep.update_steps_used
+        decision = gate.evaluate(agent.clone_frozen(), candidate.clone_frozen())
+        gate_decisions.append({"agent_id": aid, "promoted": decision.accepted, **decision.to_dict()})
+        if decision.accepted:
+            live_agents[aid] = candidate
+        return rep.update_steps_used

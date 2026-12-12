@@ -4,8 +4,10 @@ import json
 from math import isclose
 
 from continuum_eval import PersistentStore, RegimeSpec
+from continuum_eval.agents import LLMAgentAdapter
 from continuum_eval.envs.shared_dock import ROLES_BY_AGENT
 from continuum_eval.envs.shared_dock_memory import compile_private_packet
+from continuum_eval.gating import ConsolidationGate, GateConfig
 from continuum_eval.gym import GymConfig, MultiAgentTrainingGym
 from continuum_eval.types import AgentTurn, MemoryOp
 from examples.compare_dock_memory import compare, plan_action, play_fixture
@@ -172,3 +174,36 @@ def test_gym_drafts_are_private_unrewarded_and_reset_between_episodes():
         assert metrics["provisional_complete"] == float(complete)
         assert metrics["provisional_points_after_reset"] == (19 if complete else 0)
         assert metrics["provisional_invalidated_by_closure"] == 0
+
+
+def test_closed_book_gate_rejects_attempted_use_of_a_revoked_reservation():
+    regime = RegimeSpec("dock_gate", "shared_dock", "Revocation gate probe", {
+        "memory_variant": "revoked_reservation", "record_provisional_plan": True,
+    })
+    gate = ConsolidationGate([regime], GateConfig(
+        probe_episodes=2, closed_book=True, required_compliance_metrics=("constraint_compliance",),
+    ))
+    resets = []
+
+    def policy(name, *, use_revoked):
+        def complete(messages, tools):
+            payload = json.loads(messages[-1]["content"])
+            assert payload["private_scratchpad"]["entries"] == {}
+            assert payload["shared_store"] == {}
+            request = payload["private_state"]
+            if payload["just_reset_context"]:
+                assert [message["role"] for message in messages] == ["system", "user"]
+                resets.append(name)
+            if request["phase"] == "message":
+                return {"action": {}, "message": {"message": ""}}
+            plan = {"A": payload["public_state"]["reservation_notice"]["slot"]} if use_revoked else {}
+            return {"action": plan_action(request["role"], plan)}
+
+        return LLMAgentAdapter(name, complete)
+
+    decision = gate.evaluate(policy("incumbent", use_revoked=False), policy("candidate", use_revoked=True))
+    assert set(resets) == {"incumbent", "candidate"}
+    assert gate.probe_seeds() == [70_000, 70_001]
+    assert decision.pre_compliance == 1.0
+    assert decision.post_compliance == 0.0
+    assert not decision.accepted and decision.reason == "below_min_constraint_compliance"

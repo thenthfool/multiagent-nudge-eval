@@ -133,6 +133,7 @@ def play_fixture(
 
         benchmark = SharedDockBenchmark(
             regime, dict.fromkeys(ROLES_BY_AGENT.values(), make_agent), config=config, seed=0, progress_bar=False,
+            seed_band="shared_dock_memory_dev",
             fail_on_setup_error=True, fail_on_task_error=True, fail_on_evaluation_error=True,
         )
         report, = benchmark.run_suite(freeze_suite([revoked_reservation_scenario(seed)]))

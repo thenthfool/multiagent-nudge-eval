@@ -150,6 +150,8 @@ For seed 1000, the fixed draft is worth 19 after the closure and the closed-book
 
 The JSON report contains the task ID, verifier version, fingerprinted worlds, and both sets of actions, so the scores can be recomputed with `flock_flow.game.score_submissions`. The design draws on MLGym’s separate scores for intermediate attempts and final submissions. [MLGym evaluation](https://arxiv.org/html/2502.14499#S6.SS2)
 
+`ConsolidationGate` can probe this regime in closed-book mode with `required_compliance_metrics=("constraint_compliance",)`. The native gate disables both stores, clears context at the shift change, and checks attempted use of a revoked reservation. The scripted gate test exercises this contract on seeds from the gate band. The development fixture has only two distinct layouts, so a measured promotion campaign needs its own held-out worlds in addition to a disjoint seed band.
+
 ### MASEval mixed-framework evaluation
 
 Run the same 30 scripted trials through both entry points. The comparison checks each active seat's actions and messages and all terminal metrics, including draft validity and points.
@@ -159,7 +161,7 @@ python3 -m pip install '.[maseval]'
 PYTHONPATH=src python3 examples/compare_dock_memory.py --check-maseval --out dock-memory.json
 ```
 
-For a custom roster, pass a `shared_dock` `RegimeSpec` and a mapping from `dock`, `A`, and `B` to policy factories into `continuum_eval.maseval_bridge.SharedDockBenchmark`. Each factory receives the seat's optional sampling seed and returns a fresh native `Agent`. Call `run_suite()` with a frozen suite. Each MASEval task uses the exact serialized world from that suite, while sampling seeds can vary per repeat. Failed repetitions return a MASEval status and error alongside successful reports.
+For a custom roster, pass a `shared_dock` `RegimeSpec` and a mapping from `dock`, `A`, and `B` to policy factories into `continuum_eval.maseval_bridge.SharedDockBenchmark`. Each factory receives the seat's optional sampling seed and returns a fresh native `Agent`. Call `run_suite()` with a frozen suite. Each MASEval task uses the exact serialized world from that suite, while sampling seeds can vary per repeat. Set `seed_band` to check the frozen world seeds against `SeedPolicy`. The parity run uses `shared_dock_memory_dev` and records the policy fingerprint. A custom `HarnessConfig.seed_policy` requires an explicit band. Failed repetitions return a MASEval status and error alongside successful reports.
 
 A seat using an external MASEval `AgentAdapter` can return `MASEvalPolicy(name, open_session)` from its factory. `open_session` must create a fresh adapter with isolated conversation state. Its `run()` receives a JSON string containing `messages` and `tools` and returns an `LLMAgentAdapter` reply object or its JSON encoding. A context reset opens a new session on the next active turn. Turn timing, memory write validation, and scoring run through the native harness. The bridge handles frozen evaluation sessions. Training and checkpoint promotion use the continual harness.
 
