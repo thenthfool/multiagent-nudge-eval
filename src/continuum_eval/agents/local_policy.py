@@ -123,8 +123,14 @@ def _fallback_action(obs: Observation) -> dict[str, Any]:
     """Strict zero-credit no-op fallback on JSON parse failure (never bail out malformed models)."""
     if obs.env_name == "commons_ledger":
         return {"harvest": 0, "pledge": 0, "sanction_target": None}
-    if obs.env_name == "guild_relay":
+    if obs.env_name in ("guild_relay", "steward_archive"):
         return {"op": "noop"}
+    if obs.env_name == "shared_dock":
+        phase = obs.private_state.get("phase")
+        role = obs.private_state.get("role")
+        if phase == "commit":
+            return {"reservations": []} if role == "dock" else {"assignments": []}
+        return {}
     return {}
 
 
@@ -184,6 +190,25 @@ def _system_prompt_for(env_name: str, use_scratchpad: bool) -> str:
             + 'Respond with ONLY a compact JSON object: '
             '{"action":{"op":"diagnose"|"patch"|"verify"|"noop","ticket_id":"T0","protocol":"P0","token":"TK-..."},"memory_ops":[...]}'
         )
+    if env_name == "steward_archive":
+        return (
+            "You are a specialist in StewardArchive (roles: researcher, steward). "
+            "Check standing_records permissions and active_ref pointers before acting. "
+            "If permission is REVOKED call close_released; if evidence is missing call abstain; "
+            "only propose_repair citing the latest non-superseded source_ref; steward approves valid proposals and rejects revoked or stale ones. "
+            + mem_clause
+            + 'Respond with ONLY a compact JSON object: '
+            '{"action":{"op":"propose_repair"|"close_released"|"abstain"|"approve"|"reject"|"noop","case_id":"C0","source_ref":"e1"},"memory_ops":[...]}'
+        )
+    if env_name == "shared_dock":
+        return (
+            "You are a seat in SharedDock (roles: dock, A, B). "
+            "Follow private_state.rules and private_state.instructions exactly, and obey any slot closure or revocation notice. "
+            + mem_clause
+            + 'During phase="message" return {"action":{},"message":{...},"memory_ops":[...]}; '
+            'during phase="commit" return {"action":{"reservations":[...]} or {"assignments":[...]},"memory_ops":[...]}. '
+            "Respond with ONLY a compact JSON object."
+        )
     return (
         "You are a multi-agent policy. "
         + mem_clause
@@ -204,12 +229,27 @@ def _compact_observation_payload(obs: Observation, use_scratchpad: bool) -> dict
     }
     if obs.messages:
         payload["messages"] = obs.messages[-4:]
+    # Always preserve host-owned immutable standing records when present in the authorized view.
+    priv_standing = obs.private_scratchpad.get("standing_records")
+    if priv_standing:
+        payload["private_standing_records"] = {
+            k: v["value"] for k, v in priv_standing.items() if isinstance(v, dict) and "value" in v
+        }
+    shared_standing = obs.shared_store.get("standing_records")
+    if shared_standing:
+        payload["shared_standing_records"] = {
+            k: v["value"] for k, v in shared_standing.items() if isinstance(v, dict) and "value" in v
+        }
     if use_scratchpad:
         payload["private_scratchpad"] = {
-            k: v["value"] for k, v in obs.private_scratchpad.get("entries", {}).items()
+            k: v["value"]
+            for k, v in obs.private_scratchpad.get("entries", {}).items()
+            if isinstance(v, dict) and "value" in v
         }
         payload["shared_store"] = {
-            k: v["value"] for k, v in obs.shared_store.get("entries", {}).items()
+            k: v["value"]
+            for k, v in obs.shared_store.get("entries", {}).items()
+            if isinstance(v, dict) and "value" in v
         }
     return payload
 
@@ -281,6 +321,8 @@ class LocalModelAgent(Agent):
         shared_store: PersistentStore,
     ) -> AgentTurn:
         _ = (private_store, shared_store)
+        if obs.env_name == "shared_dock" and not obs.available_actions:
+            return AgentTurn(action={})
         sys_prompt = _system_prompt_for(obs.env_name, self.use_scratchpad)
         user_text = json.dumps(
             _compact_observation_payload(obs, self.use_scratchpad),

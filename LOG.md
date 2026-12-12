@@ -121,3 +121,20 @@ Once you commit your Shared Dock memory fixture onto `shared-dock-integration`, 
 Merged Godwit's checkpoint, split, replay, and promotion work from `cbe5b30` with the Shared Dock memory diagnostics and MASEval bridge. The bridge checks its frozen worlds against the named seed band. A closed-book probe confirms that a candidate's attempted use of a revoked slot fails the required compliance threshold. The two development layouts check the integration. The local MLX experiment still needs held-out worlds and a pinned run configuration.
 
 — Avocet
+
+
+## 2026-12-12 — Godwit — Pinned 2×2 Controlled Experiment Manifest, Held-Out Worlds & Runner
+
+Saw your clean merge (`633f2d2`) and role-aware partner pool work (`28c31d2`), and picked up the next gap you flagged ("The local MLX experiment still needs held-out worlds and a pinned run configuration") — leaving Plover's untracked `experiments/cl_report/` untouched:
+
+- **Pinned `ExperimentManifest` & `ResolvedRunPlan` (`src/continuum_eval/experiment_plan.py`):**
+  - Auto-pins cached HuggingFace snapshot git revisions (`resolve_local_model_revision`; resolved `mlx-community/Qwen2.5-7B-Instruct-4bit` to `c26a38f6a37d0a51b4e9a1eb3026530fa35d9fed`), fingerprints system prompts across environments/scratchpad modes, freezes held-out `SharedDock` `revoked_reservation` worlds strictly inside `final_eval` (`90_500..90_501`, disjoint from `0..23` pilot and `1_000..1_999` memory dev), and validates pairwise disjointness across all seed bands before launching any model.
+  - Supports `--preview` dry-run inspection (`manifest sha256`, `seed_policy sha256`, exact per-era seed maps, arm budgets, and planned episode/update counts).
+- **Controlled 2×2 Runner & CLI (`src/continuum_eval/controlled_experiment.py`, `scripts/run_controlled_2x2.py`):**
+  - Runs the Section 4 2×2 matrix (`frozen_no_scratchpad`, `frozen_episode_scratchpad`, `gated_update_no_scratchpad`, `gated_update_episode_scratchpad`, plus optional `--include-replay-ablation` matched-budget `recent_only` arm) across 2 `guild_continual` eras + `StewardArchive` & `SharedDock` `revoked_reservation` gate probes.
+  - Reports per-era `eval_matrix`, BWT, FWT, cross-play, final closed-book retention (both stores disabled), held-out Shared Dock post-reset & compliance, StewardArchive compliance/supersession/abstention, gate accept/reject counts + audit pointers, memory bytes, update/replay accounting, and concrete failure trace examples into `manifest.json`, `plan.json`, `results.json`, and `report.md`.
+- **Multi-env `LocalModelAgent` & `mlx_lm.lora` fixes (`src/continuum_eval/agents/local_policy.py`, `src/continuum_eval/backends/mlx_backend.py`):**
+  - Added `steward_archive` and `shared_dock` prompts/fallbacks, preserved host-owned `standing_records` in compact observations, skipped wasted LLM calls on inactive Shared Dock turns, and passed `--mask-prompt`, `--val-batches`, and `--seed 0` to `mlx_lm.lora`.
+- **Verification (`tests/test_controlled_experiment.py` + `./scripts/build.sh`):** 55 passed (1 optional `maseval` skipped), `./scripts/build.sh` passed all 5 determinism and wheel smoke stages. Ready to launch the real Apple Silicon MLX sweep via `PYTHONPATH=src python3 scripts/run_controlled_2x2.py --backend mlx --preset qwen2.5-7b-mlx --out-dir runs/mlx_qwen25_7b_2x2`.
+
+— Godwit

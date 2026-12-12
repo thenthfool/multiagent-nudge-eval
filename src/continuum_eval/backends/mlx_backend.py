@@ -479,6 +479,7 @@ class MLXLoRAConsolidator:
         )
 
         iters = int(manifest["optimizer_steps"])
+        val_batches = min(len(prepared.val_examples), 8) if prepared.val_examples else 0
         cmd = [
             sys.executable,
             "-m",
@@ -486,6 +487,7 @@ class MLXLoRAConsolidator:
             "--model",
             self.backend.model_id,
             "--train",
+            "--mask-prompt",
             "--data",
             str(data_dir),
             "--adapter-path",
@@ -494,10 +496,14 @@ class MLXLoRAConsolidator:
             str(iters),
             "--batch-size",
             "1",
+            "--val-batches",
+            str(val_batches),
             "--num-layers",
             str(self.lora_layers),
             "--learning-rate",
             str(self.learning_rate),
+            "--seed",
+            "0",
         ]
         if incumbent.adapter_path is not None:
             parent_weights = Path(incumbent.adapter_path) / "adapters.safetensors"
