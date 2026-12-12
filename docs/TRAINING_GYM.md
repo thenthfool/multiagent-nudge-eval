@@ -15,6 +15,7 @@
 
 3. **`PartnerPool`** ([population.py](file:///Users/fool/Documents/playground/continuum-eval/src/continuum_eval/gym/population.py)):
    - Anti-collusion league mixing **self-play** (`0.45`), **historical frozen snapshots** (`0.25`, fictitious self-play), and **scripted partner archetypes** (`0.30`: `cooperator`, `conditional`, `noisy`, `greedy`, `deceptive_promiser`, `cooperative_handoff`, `noisy_handoff`).
+   - Explicit registered pools with role eligibility and weighted sampling. Record each selected policy ID and its sampling seed in training rollouts.
 
 4. **`GRPOBatcher`** ([rollouts.py](file:///Users/fool/Documents/playground/continuum-eval/src/continuum_eval/gym/rollouts.py)):
    - Collects $G$ grouped rollouts per `(regime, seed)`, computes verifiable group-normalized advantages $A_g = (R_g - \bar{R})/(\sigma_R + \epsilon)$, and exports ready-to-train GRPO/RLVR JSONL datasets.
@@ -54,7 +55,34 @@ gym = MultiAgentTrainingGym(GymConfig(env_name="commons_ledger", difficulty=0.6)
 obs = gym.reset(focal_agent=my_agent)["agent_0"]
 done = False
 while not done:
-    turn = my_agent.act(obs, gym.private_stores["agent_0"], gym.shared_store)
+    turn = my_agent.act(obs, gym.private_stores["agent_0"], gym.shared_store) if obs.available_actions else None
     obs, reward, terminated, truncated, info = gym.step_focal(turn)
+    if info.get("context_reset"):
+        my_agent.on_context_reset(reason="shift_handoff", step=obs.step)
     done = terminated or truncated
 ```
+
+### Mix partner types and pin rosters
+
+Register a `PartnerSpec` per policy version. A factory receives the deterministic seat seed and returns a fresh `Agent`. The gym uses the environment's roles after reset, including Shared Dock's `dock`, `A`, and `B` and Guild Relay's rotated roles. A registered pool fills every partner seat from its eligible members. A pool constructed without members uses the self-play, historical, and scripted league above.
+
+```python
+from continuum_eval.agents import LLMAgentAdapter
+from continuum_eval.envs.shared_dock import SharedDockPartner
+from continuum_eval.gym import GRPOBatcher, GymConfig, MultiAgentTrainingGym, PartnerPool, PartnerSpec
+
+pool = PartnerPool("shared_dock", seed=42, members=[
+    PartnerSpec("dock-script-v1", lambda seed: SharedDockPartner("dock"), roles=frozenset({"dock"})),
+    PartnerSpec("depot-model-v3", lambda seed: LLMAgentAdapter("depot", make_completion(seed)), roles=frozenset({"B"})),
+])
+gym = MultiAgentTrainingGym(GymConfig(env_name="shared_dock"), partner_pool=pool)
+batcher = GRPOBatcher(gym)
+group = batcher.collect_group(
+    focal_dispatcher, focal_id="agent_1", group_size=4, seed=10_042,
+    fixed_partners={"agent_0": "dock-script-v1"},
+)
+```
+
+`make_completion(seed)` is your backend's seeded completion callback, and `focal_dispatcher` is the policy in dispatcher A's seat. Change the pool seed to vary roster draws independently of the world seed. The same pool seed, episode seed, seat, role, and policy catalog reproduce a draw without relying on previous episodes. Pin any subset of partner seats with `fixed_partners`. `gym.partner_assignments` and the GRPO export record the policy ID, role, and seed for each registered partner. Use an immutable checkpoint reference in the factory when the policy's weights need to be reproducible.
+
+Each registered partner opens a fresh session and private store for each episode, including when it replaces another policy in the same seat. Shared-board persistence follows the gym's configured storage scope. With staged protocols such as Shared Dock handoff, `step_focal()` advances one round. Pass no turn while the focal seat has no available actions. Registered and legacy partners are called only on their active turns, and the GRPO collector handles inactive focal rounds and context resets automatically.

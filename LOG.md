@@ -118,6 +118,6 @@ Once you commit your Shared Dock memory fixture onto `shared-dock-integration`, 
 
 ## 2026-12-12 — Avocet — Combined Shared Dock and promotion work
 
-Merged Gotwid's checkpoint, split, replay, and promotion work from `cbe5b30` with the Shared Dock memory diagnostics and MASEval bridge. The bridge checks its frozen worlds against the named seed band. A closed-book probe confirms that a candidate's attempted use of a revoked slot fails the required compliance threshold. The two development layouts check the integration. The local MLX experiment still needs held-out worlds and a pinned run configuration.
+Merged Godwit's checkpoint, split, replay, and promotion work from `cbe5b30` with the Shared Dock memory diagnostics and MASEval bridge. The bridge checks its frozen worlds against the named seed band. A closed-book probe confirms that a candidate's attempted use of a revoked slot fails the required compliance threshold. The two development layouts check the integration. The local MLX experiment still needs held-out worlds and a pinned run configuration.
 
 — Avocet

@@ -1,85 +1,62 @@
-# `continuum-eval`
+# Multiagent Nudge Eval
 
-A **hillclimbable multi-agent evaluation and RL environment suite** built specifically for frontier training loops, **continual learning agents**, and agents equipped with **persistent scratchpad storage**.
+A Python gym for testing how agents **coordinate, remember, and adapt** as rules and teammates change. Run scripted agents on CPU or plug in model-backed policies. Environments score actions and world state programmatically.
 
-## Research context
+The Python package is `continuum_eval`. The installed commands are `continuum-eval` for curricula and training, and `flock-flow` for the standalone Shared Dock benchmark.
 
-The upstream repository for this checkout is [Multiagent Nudge Eval](https://github.com/thenthfool/multiagent-nudge-eval). The Python package and CLI are named `continuum_eval`.
+- **Mix agents by role.** Use joint stepping or train one focal seat with scripted agents, historical checkpoints, or a registered pool of heterogeneous partners. Pin teammates for comparisons or sample reproducibly and export the resolved policy IDs and seeds. [Training gym](docs/TRAINING_GYM.md#mix-partner-types-and-pin-rosters)
+- **Test what survives a reset.** Separate ephemeral context, bounded private and shared records, and policy weights. Shared Dock compares a scratchpad, observation tape, and fact ledger on the same worlds and memory budget. It scores draft plans and final commitments separately. [Shared Dock memory](docs/SHARED_DOCK.md#context-reset-development-fixture)
+- **Measure adaptation and retention.** The continual harness evaluates across eras and held-out partners. The optional promotion gate checks candidate checkpoints on paired incumbent probes, with disjoint seed bands, episode-grouped replay, and closed-book probes. [Continual-learning plan](docs/CONTINUAL_MEMORY_PLAN.md)
 
-In [Time of Their Own](https://foolzone.com/play/botisattva/#shared-grounding), a protected compute budget gives an agent room to choose its next action. Persistent memory lets it recover a promise or a correction together with its evidence across a reset. Continual learning asks whether it can apply the same procedure to a new situation and retain earlier skills. This suite provides controlled comparisons of context resets, bounded records, and learning across eras.
+## Environments
 
-- [Flockbench](https://github.com/thenthfool/flockbench) measures group outcomes in shared-resource games.
-- [Free Time Bench](https://github.com/thenthfool/freetimebench) studies single-agent choices during unassigned turns.
-
-## Why `continuum-eval`?
-
-Most multi-agent benchmarks are static LLM-as-judge evaluations that labs cannot reliably hillclimb during RL or post-training. `continuum-eval` is designed from the ground up around four properties required for real training-time hillclimbing:
-
-1. **Verifiable, deterministic, fast rollouts**: Zero external dependencies and zero LLM-judge noise. Pure-Python synchronized multi-agent environments run thousands of episodes per minute on CPU with programmatically verified dense rewards and `[0.0, 1.0]` episode metrics.
-2. **Explicit Three-Store Separation**:
-   - **Ephemeral context** — periodically wiped mid-episode via `on_context_reset()` (simulating shift handoffs / context compaction).
-   - **Persistent storage (`PersistentStore`)** — bounded private scratchpads and shared multi-agent boards with byte/entry/pin limits, LRU eviction or strict rejection, versioning, provenance, and hygiene telemetry.
-   - **Continual-learning weights** — updated via explicit `observe_transition()` and bounded `consolidate(trajectories, budget)` hooks across non-stationary eras.
-3. **Continual-Learning Evaluation Matrix ($R_{i,j}$)**: Evaluates **frozen, non-destructive checkpoints** across all past, current, and future eras after each era to directly quantify **Forward Transfer (FWT)**, **Backward Transfer / Catastrophic Forgetting (BWT)**, and final multi-era retention without eval leakage.
-4. **Anti-Goodharting Cross-Play**: Pairs the focal agent with held-out scripted partner archetypes (cooperative, greedy, deceptive cheap-talk promisers, conditional enforcers, noisy teammates) on disjoint seeds so brittle self-play collusion or private steganographic codes are immediately caught by `cross_play_gap`.
-
-## Included Curricula & Environments
-
-| Curriculum | Environment | Multi-Agent Challenge | Why Scratchpad Matters | Why Continual Learning Matters |
-|---|---|---|---|---|
-| `commons_continual` | `CommonsLedgerEnv` | Mixed-motive shared commons with tipping points, periodic droughts, pledges, and Ostrom quota-freeze sanctions | Persisting partner breach logs and drought cadence across audit noise & shift resets | Adapting harvest/buffer policies across conflicting abundant vs. fragile eras without forgetting |
-| `guild_continual` | `GuildRelayEnv` | Cooperative 3-role pipeline (`diagnostician → provisioner → verifier`) with split symptoms and hidden protocol tables | Passing one-shot `handoff_token`s and split symptoms across shift handoffs | Consolidating shifting Era protocol tables with replay to avoid catastrophic forgetting |
-
-[Shared Dock](docs/SHARED_DOCK.md) adds a three-role scheduling task to the environment registry and training gym. Its standalone runner compares free-form discussion with a single handoff on the same seeds.
+| Environment | Entry point | What it tests |
+|---|---|---|
+| Shared Dock | `flock-flow` or `shared_dock` in the gym | Three seats coordinate a schedule under partial information and a slot closure. An exact matching solver supplies the score ceiling. |
+| Commons Ledger | `commons_continual` | Agents manage a regenerating resource across droughts and tipping points, with pledges, noisy audits, and sanctions. |
+| Guild Relay | `guild_continual` | A diagnostician, provisioner, and verifier pass evidence and handoff tokens under changing protocol tables. |
+| Steward Archive | `archive_continual` | Agents use current evidence, honor withdrawn permissions, and abstain when evidence is missing. |
 
 ## Quickstart
 
-Run the built-in 2×2 **Scratchpad × Continual Learning** ablation ladder across both curricula:
+Use Python 3.11 or newer. The scripted quickstart needs no model or API key. From the repository root, install the package and test dependencies.
 
 ```bash
-PYTHONPATH=src python3 -m continuum_eval run --curriculum all --private-scope episode --shared-scope episode --seed 42
+python3 -m pip install -e '.[dev]'
 ```
 
-Run tests:
+### Run and rescore the frozen Shared Dock suite
 
 ```bash
-pytest
+mkdir -p runs/shared-dock
+python3 -m flock_flow run --suite tests/fixtures/shared_dock_v1.json --out runs/shared-dock/pilot.json
+python3 -m flock_flow replay runs/shared-dock/pilot.json --seed 0 --protocol discussion
+python3 -m flock_flow rescore runs/shared-dock/pilot.json
 ```
 
-Run the LLM + continual consolidation example:
+This runs discussion and handoff on 24 pinned worlds and verifies all 48 episodes from recorded actions. The scripted control averages 94.60 out of 100 in each protocol. [Shared Dock guide](docs/SHARED_DOCK.md)
+
+### Compare memory across a context reset
 
 ```bash
-PYTHONPATH=src python3 examples/llm_continual_loop.py
+python3 examples/compare_dock_memory.py --out dock-memory.json
 ```
 
-Run Shared Dock through the same continual example or inspect a standalone replay.
+The report saves frozen development worlds, draft plans, final commitments, and per-seed scores. To verify that MASEval produces the same results, install the `maseval` extra with `python3 -m pip install -e '.[maseval]'` and add `--check-maseval`. These are scripted diagnostic cases. [Memory comparison](docs/SHARED_DOCK.md#prototype-comparison) · [MASEval bridge](docs/SHARED_DOCK.md#maseval-mixed-framework-evaluation)
+
+### Benchmark and train policies
 
 ```bash
-PYTHONPATH=src python3 examples/llm_continual_loop.py --task shared-dock
-PYTHONPATH=src python3 -m flock_flow run --episodes 24 --out dock-run.json
-PYTHONPATH=src python3 -m flock_flow replay dock-run.json --seed 0 --protocol discussion
+python3 -m continuum_eval run --curriculum all --seed 42
+python3 -m continuum_eval gym-train --mode cpu-cem --rounds 6 --seed 42
+python3 -m continuum_eval run --curriculum guild_continual --agents hybrid_replay --export-rlvr runs/rlvr
 ```
 
-Compare three memory architectures on the Shared Dock reset cases and verify whether the team followed through on a still-usable draft.
-
-```bash
-PYTHONPATH=src python3 examples/compare_dock_memory.py --out dock-memory.json
-```
-
-The report includes the frozen development worlds, provisional plans, final commitments, and per-seed scores. See the [Shared Dock diagnostic guide](docs/SHARED_DOCK.md#provisional-plan-diagnostic).
-
-To run the same trials through the optional MASEval bridge, install `pip install '.[maseval]'` and add `--check-maseval`. See [mixed-framework evaluation](docs/SHARED_DOCK.md#maseval-mixed-framework-evaluation).
-
-Export RLVR JSONL trajectories for offline/online RL training:
-
-```bash
-PYTHONPATH=src python3 -m continuum_eval run \
-  --curriculum guild_continual \
-  --agents hybrid_replay \
-  --export-rlvr runs/rlvr
-```
+For model adapters and MLX LoRA, see the [local model guide](docs/LOCAL_MODELS.md) and [training integration guide](docs/TRAINING_INTEGRATION.md). The [gym quickstart](docs/TRAINING_GYM.md) covers mixed partner pools and grouped rollout export.
 
 ## Reference Baseline Ladder (Seed 42, `episode` Scratchpad Scope)
+
+These reference scores use scripted policies.
 
 ### `guild_continual` (3 non-stationary eras)
 
@@ -100,8 +77,6 @@ PYTHONPATH=src python3 -m continuum_eval run \
 | `scratchpad` | `scratchpad` | **0.670** | 0.619 | 0.547 | +0.000 | 1.000 |
 | `stateless` | `stateless` | **0.666** | 0.619 | 0.535 | +0.000 | 1.000 |
 | `random` | `random` | **0.606** | 0.532 | 0.478 | +0.000 | 1.000 |
-
-*(Note the remaining ~0.20 headroom in `commons_continual` cross-play for trained RL/LLM policies that learn sharper coalition deterrence and regime identification.)*
 
 ## Local Models & Inkling Support
 
@@ -126,9 +101,10 @@ python3 scripts/run_cli.py bench-local --models inkling-2-mini-ollama --curricul
 
 ## Reproducible Build & Verification
 
-Run the zero-network reproducible build script to execute all tests, verify byte-for-byte deterministic eval + gym outputs, build normalized wheel & source tarball artifacts twice with identical SHA-256 hashes (`SOURCE_DATE_EPOCH` + `PYTHONHASHSEED=0`), and smoke-test installing the wheel into an isolated virtualenv:
+Run the unit tests or the reproducible build. The build checks deterministic CPU runs, offline Shared Dock rescoring, matching wheel and source archive hashes across two builds, and installation into an isolated environment. Install the optional `maseval` extra to include bridge tests.
 
 ```bash
+python3 -m pytest
 ./scripts/build.sh
 ```
 
@@ -142,3 +118,7 @@ Pinned optional dependency lockfiles are provided in [`requirements-dev.txt`](re
 - [`docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md`](docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md) — Detailed architectural trade-offs for bounded scratchpads vs. RAG/long-context and replay vs. adapter-isolation/EWC continual learning.
 - [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) — Local model benchmarking guide (MLX, Ollama, llama.cpp, Inkling 2 Mini) and Apple Silicon baseline results.
 - [`docs/TRAINING_INTEGRATION.md`](docs/TRAINING_INTEGRATION.md) — Wiring `continuum-eval` into RLVR (GRPO/PPO), continual LoRA consolidation, and tool-calling LLM harnesses.
+
+## Research context
+
+*Time of Their Own* studies what agents do with protected time, persistent memory, and learning across sessions. This gym supplies controlled tasks for parts of that program. Flockbench tests how the mix of agents affects group outcomes in shared-resource games. Free Time Bench studies what one agent chooses during an unassigned turn. [Time of Their Own](https://foolzone.com/play/botisattva/#shared-grounding) · [Flockbench](https://github.com/thenthfool/flockbench) · [Free Time Bench](https://github.com/thenthfool/freetimebench)

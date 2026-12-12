@@ -48,6 +48,9 @@ class SharedDockEnv(MultiAgentEnv):
     def agent_ids(self) -> list[str]:
         return list(ROLES_BY_AGENT)
 
+    def seat_roles(self) -> dict[str, str]:
+        return dict(ROLES_BY_AGENT)
+
     def reset(
         self,
         seed: int,

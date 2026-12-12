@@ -177,6 +177,9 @@ class GuildRelayEnv(MultiAgentEnv):
     def agent_ids(self) -> list[str]:
         return list(self._agents)
 
+    def seat_roles(self) -> dict[str, str]:
+        return dict(self._roles)
+
     def _build_protocol_table(self, table_seed: int, shift_offset: int) -> dict[tuple[str, str], str]:
         """Deterministic Era-specific hidden mapping (signal_a, signal_b) -> protocol."""
         rng = random.Random(table_seed)

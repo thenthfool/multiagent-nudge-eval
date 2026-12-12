@@ -149,6 +149,9 @@ class StewardArchiveEnv(MultiAgentEnv):
     def agent_ids(self) -> list[str]:
         return list(self._agents)
 
+    def seat_roles(self) -> dict[str, str]:
+        return dict(self._roles)
+
     def reset(
         self,
         seed: int,

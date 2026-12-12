@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from continuum_eval.agent import Agent
 from continuum_eval.gym.env_wrapper import MultiAgentTrainingGym
-from continuum_eval.types import EpisodeTrajectory, RegimeSpec, StepTransition
+from continuum_eval.gym.population import PartnerAssignment
+from continuum_eval.types import AgentTurn, EpisodeTrajectory, RegimeSpec, StepTransition
 
 
 @dataclass
@@ -21,6 +23,7 @@ class ScoredRollout:
     outcome_score: float
     advantage: float = 0.0
     partner_labels: dict[str, str] = field(default_factory=dict)
+    partner_assignments: dict[str, PartnerAssignment] = field(default_factory=dict)
 
 
 @dataclass
@@ -61,6 +64,7 @@ class GRPOBatcher:
         era_index: int = 0,
         episode_index: int = 0,
         focal_id: str = "agent_0",
+        fixed_partners: Mapping[str, str] | None = None,
     ) -> ScoredRollout:
         obs_dict = self.gym.reset(
             seed=seed,
@@ -68,6 +72,7 @@ class GRPOBatcher:
             era_index=era_index,
             focal_agent=focal_agent,
             focal_id=focal_id,
+            fixed_partners=fixed_partners,
         )
         obs = obs_dict[focal_id]
         focal_agent.reset_episode(
@@ -93,7 +98,10 @@ class GRPOBatcher:
 
         done = False
         while not done:
-            turn = focal_agent.act(obs, self.gym.private_stores[focal_id], self.gym.shared_store)
+            turn = (
+                focal_agent.act(obs, self.gym.private_stores[focal_id], self.gym.shared_store)
+                if obs.available_actions else AgentTurn(action={})
+            )
             next_obs, reward, terminated, truncated, info = self.gym.step_focal(turn)
             done = terminated or truncated
             traj.transitions.append(
@@ -122,15 +130,16 @@ class GRPOBatcher:
 
         # Verifiable outcome score incorporates parse reliability (for LLM policies) + primary_score.
         parse_flags = [
-            bool(t.turn.metadata.get("parse_ok", True)) for t in traj.transitions
+            bool(t.turn.metadata.get("parse_ok", True)) for t in traj.transitions if t.observation.available_actions
         ]
-        parse_rate = sum(1 for ok in parse_flags if ok) / max(1, len(parse_flags))
+        parse_rate = sum(parse_flags) / len(parse_flags) if parse_flags else 1.0
         outcome_score = ep_metrics["primary_score"] * (0.5 + 0.5 * parse_rate)
 
         return ScoredRollout(
             trajectory=traj,
             outcome_score=round(outcome_score, 6),
             partner_labels=self.gym.partner_labels,
+            partner_assignments=self.gym.partner_assignments,
         )
 
     def collect_group(
@@ -142,6 +151,8 @@ class GRPOBatcher:
         seed: int | None = None,
         era_index: int = 0,
         difficulty: float | None = None,
+        focal_id: str = "agent_0",
+        fixed_partners: Mapping[str, str] | None = None,
     ) -> RolloutGroup:
         """Run `group_size` rollouts on the same (regime, seed) and compute GRPO advantages."""
         chosen_regime = regime or self.gym.sampler.sample_regime(difficulty=difficulty)
@@ -156,6 +167,8 @@ class GRPOBatcher:
                 seed=chosen_seed,
                 era_index=era_index,
                 episode_index=g,
+                focal_id=focal_id,
+                fixed_partners=fixed_partners,
             )
             group.rollouts.append(scored)
         group.compute_advantages()
@@ -178,6 +191,10 @@ class GRPOBatcher:
                     rec["group_mean_score"] = round(grp.mean_score, 6)
                     rec["group_std_score"] = round(grp.std_score, 6)
                     rec["partner_labels"] = sr.partner_labels
+                    if sr.partner_assignments:
+                        rec["partner_assignments"] = {
+                            seat: asdict(assignment) for seat, assignment in sr.partner_assignments.items()
+                        }
                     f.write(json.dumps(rec) + "\n")
                     count += 1
         return count

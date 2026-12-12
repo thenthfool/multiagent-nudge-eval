@@ -30,6 +30,10 @@ class MultiAgentEnv(ABC):
     def agent_ids(self) -> list[str]:
         """Ordered list of agent IDs active in the current episode."""
 
+    def seat_roles(self) -> dict[str, str]:
+        """Role of each seat in the current episode, resolved after reset."""
+        return {seat: seat for seat in self.agent_ids()}
+
     @abstractmethod
     def step(
         self,
