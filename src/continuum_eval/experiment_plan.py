@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -17,6 +18,11 @@ from continuum_eval.types import ConsolidationBudget, RegimeSpec
 PersistenceScope = Literal["none", "episode", "era", "lifetime"]
 
 
+def hf_hub_cache() -> Path:
+    home = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface"))
+    return Path(os.environ.get("HF_HUB_CACHE", home / "hub")).expanduser()
+
+
 def resolve_local_model_revision(model_id: str, cache_dir: Path | None = None) -> str:
     """Resolve the exact cached HuggingFace git revision SHA for a local model, if present."""
     if not model_id:
@@ -28,7 +34,7 @@ def resolve_local_model_revision(model_id: str, cache_dir: Path | None = None) -
             return head_file.read_text(encoding="utf-8").strip()
         return "local-dir"
 
-    hub = cache_dir or (Path.home() / ".cache" / "huggingface" / "hub")
+    hub = cache_dir or hf_hub_cache()
     repo_dir = hub / ("models--" + model_id.replace("/", "--"))
     ref_main = repo_dir / "refs" / "main"
     if ref_main.is_file():

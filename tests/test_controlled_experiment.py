@@ -273,3 +273,25 @@ def test_run_controlled_2x2_cli_preview_and_fake_run(tmp_path: Path) -> None:
     assert "Saved artifacts to" in run.stdout
     assert (out_dir / "results.json").is_file()
     assert (out_dir / "report.md").is_file()
+
+
+def test_mlx_snapshot_is_bound_before_execution(tmp_path, monkeypatch):
+    import pytest
+    from continuum_eval.backends import MLXLocalBackend
+
+    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path))
+    model = "test/model"
+    revision = "a" * 40
+    manifest = ExperimentManifest(experiment_id="pin", model_id=model, base_revision=revision)
+    backend = MLXLocalBackend(model_id=model, base_revision=revision)
+    out = tmp_path / "output"
+    with pytest.raises(FileNotFoundError, match="Missing pinned"):
+        run_controlled_2x2(manifest, backend, out)
+    assert not out.exists()
+    snapshot = tmp_path / "models--test--model" / "snapshots" / revision
+    snapshot.mkdir(parents=True)
+    backend.pin_snapshot(tmp_path)
+    assert backend.model_source == str(snapshot.resolve())
+    assert backend.model_id == model
+    with pytest.raises(ValueError, match="differs"):
+        run_controlled_2x2(manifest, MLXLocalBackend(model), out)

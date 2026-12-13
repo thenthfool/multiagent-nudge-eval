@@ -34,6 +34,7 @@ class LocalBackend(ABC):
         adapter_path: str | None = None,
     ) -> None:
         self.model_id = model_id
+        self.model_source = model_id  # Runtime path may differ from the logical policy ID.
         self.base_revision = base_revision
         self.adapter_path: str | None = adapter_path
         self._active_policy_ref: PolicyRef = (

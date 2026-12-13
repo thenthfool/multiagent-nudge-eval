@@ -10,13 +10,14 @@ from typing import Any
 from continuum_eval.agent import Agent
 from continuum_eval.agents.local_policy import LocalModelAgent, PolicyTelemetry
 from continuum_eval.backends.base import LocalBackend
-from continuum_eval.backends.mlx_backend import MLXLoRAConsolidator, TrainRunner
+from continuum_eval.backends.mlx_backend import MLXLocalBackend, MLXLoRAConsolidator, TrainRunner
 from continuum_eval.checkpoints import CheckpointLedger, PolicyRef
 from continuum_eval.envs import make_env
 from continuum_eval.experiment_plan import (
     ExperimentArm,
     ExperimentManifest,
     ResolvedRunPlan,
+    hf_hub_cache,
     resolve_run_plan,
 )
 from continuum_eval.gating import ConsolidationGate, PromotionCoordinator
@@ -654,6 +655,10 @@ def run_controlled_2x2(
 ) -> ControlledExperimentReport:
     """Resolve, persist, and execute all arms of a pinned 2x2 controlled continual experiment."""
     plan = resolve_run_plan(manifest)
+    if (backend.model_id, backend.base_revision) != (manifest.model_id, manifest.base_revision):
+        raise ValueError("Backend model or revision differs from experiment manifest")
+    if isinstance(backend, MLXLocalBackend):
+        backend.pin_snapshot(hf_hub_cache())
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "manifest.json").write_text(

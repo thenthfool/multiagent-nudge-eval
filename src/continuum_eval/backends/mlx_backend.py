@@ -40,6 +40,22 @@ class MLXLocalBackend(LocalBackend):
         self._model: Any = None
         self._tokenizer: Any = None
 
+    def pin_snapshot(self, hub: Path) -> None:
+        """Bind generation and LoRA training to the same cached HF commit."""
+        import re
+
+        if not re.fullmatch(r"[0-9a-f]{40}", self.base_revision):
+            raise ValueError("Controlled MLX runs require a cached 40-character HF commit SHA")
+        repo = hub / ("models--" + self.model_id.replace("/", "--"))
+        snapshot = repo / "snapshots" / self.base_revision
+        if not snapshot.is_dir():
+            raise FileNotFoundError(f"Missing pinned MLX snapshot {snapshot}")
+        source = str(snapshot.resolve())
+        if self.model_source != source:
+            if self._model is not None:
+                self.unload()
+            self.model_source = source
+
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return
@@ -53,7 +69,7 @@ class MLXLocalBackend(LocalBackend):
         kwargs: dict[str, Any] = {}
         if self.adapter_path:
             kwargs["adapter_path"] = self.adapter_path
-        self._model, self._tokenizer = load(self.model_id, **kwargs)
+        self._model, self._tokenizer = load(self.model_source, **kwargs)
 
     def load_adapter(self, adapter_path: str | None) -> None:
         """Hot-reload the MLX model only when switching to a different LoRA adapter path."""
@@ -485,7 +501,7 @@ class MLXLoRAConsolidator:
             "-m",
             "mlx_lm.lora",
             "--model",
-            self.backend.model_id,
+            self.backend.model_source,
             "--train",
             "--mask-prompt",
             "--data",

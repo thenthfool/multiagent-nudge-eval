@@ -54,6 +54,36 @@ python3 -m continuum_eval run --curriculum guild_continual --agents hybrid_repla
 
 For model adapters and MLX LoRA, see the [local model guide](docs/LOCAL_MODELS.md) and [training integration guide](docs/TRAINING_INTEGRATION.md). The [gym quickstart](docs/TRAINING_GYM.md) covers mixed partner pools and grouped rollout export.
 
+### Run the controlled continual-learning experiment
+
+Across two Guild eras, compare frozen and gated policies with episode scratchpads
+off and on. Start with a CPU check from the repository root.
+
+```sh
+PYTHONPATH=src python3 scripts/run_controlled_2x2.py --backend fake --preview
+PYTHONPATH=src python3 scripts/run_controlled_2x2.py --backend fake --max-steps 6 \
+  --train-episodes 2 --eval-episodes 1 --out-dir runs/fake_2x2
+```
+
+Open `report.md` in the output directory for transfer, closed-book retention,
+gate decisions and failure examples. Keep `manifest.json`, `plan.json` and
+`results.json` together. The fake backend simulates updates to test the runner.
+Its scores provide no evidence of learning.
+
+For Apple Silicon with `mlx-lm` and the preset already cached, preview the
+resolved revision, then supply that SHA to reproduce the model selection.
+Use a fresh output directory for each run to isolate checkpoint histories.
+
+```sh
+PYTHONPATH=src python3 scripts/run_controlled_2x2.py --backend mlx --preview
+PYTHONPATH=src python3 scripts/run_controlled_2x2.py --backend mlx \
+  --revision "${REVISION:?Set REVISION to the previewed commit SHA}" --out-dir runs/mlx_2x2
+```
+
+Inference and LoRA training use the same local Hugging Face snapshot. A missing
+snapshot stops the run before it writes artifacts. Add `--include-replay-ablation`
+to compare against recent-only replay.
+
 ## Reference Baseline Ladder (Seed 42, `episode` Scratchpad Scope)
 
 These reference scores use scripted policies.
