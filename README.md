@@ -1,14 +1,16 @@
 # Multiagent Nudge Eval
 
-**A reinforcement learning gym for agents that must discover how a multiplayer world works while acting in it.**
+**How can a flock of different agents learn to build things together?**
 
-Players share an environment, see different parts of its state, and influence each other's outcomes. Resources regenerate or collapse, rules change, teammates have different strategies, and observations can be forgotten during an episode.
+![Pixel-art orchard in which a fox, beaver, emu, owl, tortoise, octopus, bee and wheeled robot collaboratively weave a basket while exchanging suggestions.](docs/images/playground-of-nudges.png)
 
-The research question is whether experience in these games produces knowledge that transfers to new worlds, teammates, and situations. The longer-term goal is to study flocks of agents that can coordinate to build useful physical structures together.
+*A playground of nudges. Agents with different bodies and abilities offer suggestions, test ideas, and contribute to a shared construction.*
 
-The gym provides executable simulations, procedural variation, multi-agent policy training, and ground-truth scoring. Its scenarios are small enough to probe systematically on a CPU and accept language-model policies through the same interface.
+This is a research gym for multi-agent learning in interactive environments. Players see different parts of a changing world, influence each other's outcomes, and learn from the consequences of their actions. We can vary their capabilities, partners, memory, and opportunities to communicate, then measure whether their individual and collective skills transfer.
 
-[Run the experiments](#quickstart) · [Reference results](#reference-results) · [World-model research direction](#from-executable-games-to-learned-world-models)
+The current environments provide executable symbolic simulations, procedural variation, policy training, and programmatic scoring. They run on a CPU and accept language-model policies through the same interface. I want to extend this work toward flocks of embodied agents capable of collaborative physical construction.
+
+[Run the experiments](#quickstart) · [Reference results](#reference-results) · [Research direction](#from-executable-games-to-learned-world-models) · [Collective construction](#collective-construction)
 
 ## Example — learning to manage a shared resource
 
@@ -100,13 +102,19 @@ The environments here implement symbolic transitions, discrete actions and playe
 
 The [Dreamed Carts](https://thenthfool.github.io/diffuse-dream/carts/#chase) experiments provide a possible extension to visual environments. Generated executable games could supply ground-truth transition functions and renderings, while the policies observe only game frames and actions. These are proposed research experiments alongside the existing gym.
 
-## Long-term direction — collective construction
+## Collective construction
 
-Imagine a flock of agents weaving a large basket. Each agent has a limited view of the structure and can gather, carry, position, or manipulate material. The workers must negotiate how to divide the work, form a coherent pattern through local actions, and adapt as the geometry and mechanical constraints of the emerging basket change.
+Imagine a flock weaving a large basket. A flying agent scouts difficult-to-reach parts, a dexterous agent weaves flexible strips, and a strong ground-based agent holds the structure in tension. Each agent has a partial view of the emerging object and a different set of possible actions. The flock learns both the physics of the material and how to coordinate its complementary capabilities.
 
-A first simulation could use discrete connections between pieces, then extend to deformable strips with contact, friction, and bending. The completed basket supplies objective tests of the group's performance, including enclosed volume, structural integrity under load, material efficiency, and completion time.
+The construction could begin as a discrete assembly game with local connections, then extend to flexible strips with bending, contact, and friction. The finished basket provides measurable outcomes including enclosed volume, load capacity, material efficiency, and completion time.
 
-This setting connects multi-agent policy learning with physics simulation. It raises questions about how useful roles and shared plans emerge, how agents learn and communicate reusable construction skills, and how the group recovers when workers fail or the partially built structure is damaged. Changing the target geometry, material properties, and team composition would provide controlled tests of generalization.
+### Learning through suggestions
+
+Agents can teach and learn from one another while they play. A helpful nudge might be a new weaving pattern, a warning that a joint is unstable, or an offer to hold a strip in tension. An agent receiving the suggestion can try it, adapt it, or carry on with its own approach. The consequences are visible in the shared world, and useful discoveries can be recorded or consolidated into future policies.
+
+The current gym has explicit messages, actions, and rewards. A proposed experiment would use those channels to compare independent play, peer-to-peer suggestions, and centralized guidance under matched communication and compute budgets. The same starting conditions would let us measure whether suggestions improve collective construction, help agents discover reusable skills, and continue to help when teammates or task geometry change.
+
+This direction connects my physics simulation and geometry processing background with multi-agent learning, interactive world models, and continual learning.
 
 ## Model-backed policies
 
