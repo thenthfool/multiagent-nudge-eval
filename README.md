@@ -1,71 +1,53 @@
 # Multiagent Nudge Eval
 
-**Interactive environments for studying how agents learn, coordinate, and adapt in changing multiplayer worlds.**
+**A reinforcement learning gym for agents that must discover how a multiplayer world works while acting in it.**
 
-This Python research gym turns small games into controlled experiments in partial observability, multi-agent policy learning, memory, and transfer. Agents act, observe the consequences of their actions and the actions of other players, and encounter changes in the world's dynamics and rules. The simulator provides ground-truth state and programmatically verified rewards.
+Players share an environment, see different parts of its state, and influence each other's outcomes. Resources regenerate or collapse, rules change, teammates have different strategies, and observations can be forgotten during an episode.
 
-How quickly can an agent understand a changing world? Can it apply what it learns to unfamiliar teammates, preserve earlier skills, and recover after its context is interrupted?
+The research question is whether experience in these games produces knowledge that transfers to new worlds, teammates, and situations.
 
-## Experimental design
+The gym provides executable simulations, procedural variation, multi-agent policy training, and ground-truth scoring. Its scenarios are small enough to probe systematically on a CPU and accept language-model policies through the same interface.
 
-- **Interactive rollouts.** Seeded, synchronized multi-agent simulation with explicit observations, messages, actions and rewards. Scripted policies run on CPU, and model-backed policies can use the same environment interface.
-- **Partner diversity.** Train with scripted partners, self-play and historical policy snapshots. Evaluate cross-play with held-out partner archetypes and disjoint seeds.
-- **Changing worlds.** Procedural regimes vary resource dynamics, hidden protocol mappings, observation noise and context resets. A matrix of frozen-checkpoint evaluations measures adaptation, forward transfer and forgetting across regimes.
-- **Memory and learning.** Compare transient context, bounded private and shared persistent records, and learned policy parameters. The harness exposes `observe_transition()` and budgeted `consolidate(trajectories, budget)` hooks for continual adaptation.
-- **Training feedback.** Record step-level rewards and decomposed episode scores from simulator state. Export trajectories and grouped rollouts for RL with verifiable rewards (RLVR) and model post-training.
+[Run the experiments](#quickstart) · [Reference results](#reference-results) · [World-model research direction](#from-executable-games-to-learned-world-models)
+
+## Example — learning to manage a shared resource
+
+In Commons Ledger, three players decide how much to harvest from a shared stock. Harvesting earns an immediate reward. The group's future opportunities depend on how much stock survives, the regeneration rate, the tipping point, and periodic droughts.
+
+Players receive noisy reports of their peers' behavior. They can communicate pledges and sanction breaches. The environment scores individual welfare, group survival, and resource health. Success therefore requires adapting both to the resource dynamics and to the behavior of the other players.
 
 ## Environments
 
-| Curriculum | Environment | Multi-agent challenge | Memory | Adaptation |
-|---|---|---|---|---|
-| `commons_continual` | `CommonsLedgerEnv` | Mixed-motive shared commons with tipping points, periodic droughts, pledges, and Ostrom quota-freeze sanctions | Persisting partner breach logs and drought cadence across audit noise & shift resets | Adapting harvest/buffer policies across conflicting abundant vs. fragile eras without forgetting |
-| `guild_continual` | `GuildRelayEnv` | Cooperative 3-role pipeline (`diagnostician → provisioner → verifier`) with split symptoms and hidden protocol tables | Passing one-shot `handoff_token`s and split symptoms across shift handoffs | Consolidating shifting Era protocol tables with replay to avoid catastrophic forgetting |
-| `archive_continual` | `StewardArchiveEnv` | Two agents act on evidence and commitments across interruptions and changes in authorization | Recovering current records, including corrections and superseding decisions | Learning when to proceed, defer, or ask for evidence under changing conditions |
+| Environment | Interaction | What changes |
+|---|---|---|
+| [Commons Ledger](src/continuum_eval/envs/commons_ledger.py) | Three players harvest and coordinate around a shared resource | Regeneration, droughts, tipping points and partner strategies |
+| [Guild Relay](src/continuum_eval/envs/guild_relay.py) | Three players exchange private evidence to diagnose and verify a ticket | Hidden protocol mappings, problem complexity and handoff timing |
+| [Steward Archive](src/continuum_eval/envs/steward_archive.py) | Two players recover evidence and act on commitments | Context resets, time gaps and superseding decisions |
+| [Shared Dock](https://github.com/thenthfool/multiagent-nudge-eval/blob/shared-dock-integration/docs/SHARED_DOCK.md) (development branch) | Three players negotiate a schedule from private information, then commit independently | Job eligibility, slot closures and communication protocols |
 
-## Connection to multiplayer world models
+### Shared Dock — a small multiplayer coordination benchmark
 
-The simulator implements symbolic state transitions and discrete actions, and agents receive role-specific observations. This provides a tractable setting for studying the behavioral side of learned world models, including hidden information, action attribution, and coordination over long rollouts.
+Shared Dock couples three independently controlled roles with an exact matching solver. In the seed-zero example, the greedy policy coordinates a feasible schedule worth 10 points, while the globally optimal schedule is worth 19. The recorded observations and commitments make the missed opportunity directly inspectable.
 
-[General Intuition's MIRA](https://arxiv.org/abs/2607.05352) demonstrates action-conditioned multiplayer video generation in Rocket League and evaluates physical state and controllability. [DIAMOND](https://arxiv.org/abs/2405.12399) demonstrates training Atari agents inside a learned diffusion world model. Both motivate experiments where the quality of a learned simulator is measured by the behavior it supports.
-
-Possible next experiments:
-
-- **Action-conditioned dynamics.** Learn a predictor over joint actions and observations from simulator trajectories. Re-run the same initial world with one player's action changed, using exact transition states to check the predicted consequences.
-- **Policy transfer.** Train policies in learned simulators and evaluate them in the corresponding executable environments, with new world parameters and unfamiliar partners.
-- **Long-horizon memory.** Introduce occluded or delayed information and compare context-only, external-memory and continually adapted policies as agents reconstruct shared state.
-- **Generated games.** Connect this evaluation harness to the executable games explored in [Dreamed Carts](https://thenthfool.github.io/diffuse-dream/carts/#chase), enabling paired measurements of transition fidelity, gameplay, and transfer across new mechanics.
-
-These experiments are research directions. The available environments and training harness are documented below.
+The development branch includes a frozen 24-world suite, paired discussion and handoff protocols with equal output-token caps, and offline verification from the recorded actions. The scripted greedy control averages 94.60/100 under both protocols across the suite. [Walkthrough and replay instructions](https://github.com/thenthfool/multiagent-nudge-eval/blob/shared-dock-integration/docs/SHARED_DOCK.md).
 
 ## Quickstart
 
 The Python package is `continuum_eval`, with an installed CLI named `continuum-eval`. Use Python 3.11 or newer. The reference policies need no model weights or API key.
 
-Run the reference policies across all three curricula with episode-scoped memory:
+Run the reference policies across all three available main-branch curricula with episode-scoped memory.
 
 ```bash
 PYTHONPATH=src python3 -m continuum_eval run --curriculum all --private-scope episode --shared-scope episode --seed 42
 ```
 
-Train a lightweight policy against procedural regimes and evaluate cross-play:
+Train a lightweight policy on procedurally sampled worlds and evaluate cross-play.
 
 ```bash
 PYTHONPATH=src python3 -m continuum_eval gym-train --mode cpu-cem --rounds 6 --seed 42
 ```
 
-Run tests:
-
-```bash
-pytest
-```
-
-Run the LLM + continual consolidation example:
-
-```bash
-PYTHONPATH=src python3 examples/llm_continual_loop.py
-```
-
-Export RLVR JSONL trajectories for offline/online RL training:
+Export scored trajectories for reinforcement learning with verifiable rewards (RLVR).
 
 ```bash
 PYTHONPATH=src python3 -m continuum_eval run \
@@ -75,6 +57,8 @@ PYTHONPATH=src python3 -m continuum_eval run \
 ```
 
 ## Reference results
+
+In the six-round CPU cross-entropy policy-search example, the held-out composite score rises from **0.510 to 0.649**, reaching 0.674 in round five (seed 42). This is a lightweight policy optimization experiment within the Commons simulator.
 
 The following composite scores come from scripted reference agents using seed 42 and episode-scoped scratchpads across three eras per curriculum. They establish diagnostic reference points for future model-policy experiments.
 
@@ -96,9 +80,31 @@ The composite score weights final performance across all eras (45%), held-out cr
 
 These observations concern the implemented reference policies. They motivate controlled model experiments using multiple seeds, matched budgets and held-out environments.
 
+## Experimental controls
+
+- **Partner populations.** Train against self-play, historical policy snapshots and scripted partners. Test compatibility with unfamiliar partner archetypes on disjoint seeds.
+- **World dynamics.** Procedurally sample resource parameters, protocol mappings and observation noise. Evaluate frozen policy checkpoints before and after regime changes.
+- **Persistent learning.** Independently vary ephemeral context, bounded private or shared memory, and model or policy parameters. Use `observe_transition()` and budgeted `consolidate()` hooks for adaptation.
+- **Ground truth.** Synchronized simulator transitions give programmatic reward and task metrics independent of model judgments. Export trajectories and grouped rollouts for training and evaluation.
+
+## From executable games to learned world models
+
+[General Intuition's MIRA](https://arxiv.org/abs/2607.05352) studies learning a common multiplayer world from individual players' observations and actions. Its physical-state and action-following evaluations point to a broader question about what an agent learns through interaction. [DIAMOND](https://arxiv.org/abs/2405.12399) demonstrates training policies in a diffusion world model of Atari.
+
+The environments here implement symbolic transitions, discrete actions and player-specific observations. A possible next experiment is to pair one of these executable games with a learned, joint-action-conditioned world model.
+
+1. **Collect play trajectories.** Sample teammates, world parameters and initial states. Save each player's observations and actions alongside privileged simulator state.
+2. **Learn world dynamics.** Compare autoregressive, state-space and diffusion predictors on the same data. Train with partial observations, withholding privileged state for evaluation.
+3. **Intervene.** Start from the same world and change one player's action. Measure whether the learned model predicts the resulting state and reward changes, and whether these effects remain coherent over longer rollouts.
+4. **Train and transfer.** Train a policy inside the learned model and evaluate it in the original simulator, with new teammates and world parameters. Report real-environment performance, transfer, forgetting and recovery after an observation reset.
+
+The [Dreamed Carts](https://thenthfool.github.io/diffuse-dream/carts/#chase) experiments provide a possible extension to visual environments. Generated executable games could supply ground-truth transition functions and renderings, while the policies observe only game frames and actions. These are proposed research experiments alongside the existing gym.
+
 ## Model-backed policies
 
 `continuum-eval` supports local open-weight models via three pluggable backends (`mlx`, `openai_compat`, `transformers`). Included presets cover Qwen, Llama, Gemma, Mixtral and Inkling 2 Mini.
+
+The [continual consolidation example](examples/llm_continual_loop.py) illustrates the connection between policy inference, experience collection and updates.
 
 ```bash
 # Discover locally cached HF/MLX models and running local servers
@@ -125,6 +131,8 @@ Run the zero-network reproducible build script to execute all tests, verify byte
 ./scripts/build.sh
 ```
 
+For the unit tests alone, run `python3 -m pytest`.
+
 Pinned optional dependency lockfiles are provided in [`requirements-dev.txt`](requirements-dev.txt), [`requirements-mlx.txt`](requirements-mlx.txt), and [`requirements-inkling.txt`](requirements-inkling.txt).
 
 ## Architecture & Docs
@@ -138,5 +146,3 @@ Pinned optional dependency lockfiles are provided in [`requirements-dev.txt`](re
 ## Related projects
 
 This project grows out of [Flockbench](https://github.com/thenthfool/flockbench), which studies cooperation and resource dynamics in a mixed population of agents. [Diffuse Dream](https://thenthfool.github.io/diffuse-dream/) explores diffusion language models and the generation of playable games. [Time of Their Own](https://foolzone.com/play/time-of-their-own/) and [Free Time Bench](https://github.com/thenthfool/freetimebench) explore agent autonomy, memory, and interaction across sessions.
-
-The [Shared Dock development branch](https://github.com/thenthfool/multiagent-nudge-eval/tree/shared-dock-integration) extends this approach with a three-player scheduling game, partial observations, simultaneous commitments, and an exact solver for the optimal joint outcome.
