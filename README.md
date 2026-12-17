@@ -4,7 +4,7 @@
 
 Players share an environment, see different parts of its state, and influence each other's outcomes. Resources regenerate or collapse, rules change, teammates have different strategies, and observations can be forgotten during an episode.
 
-The research question is whether experience in these games produces knowledge that transfers to new worlds, teammates, and situations.
+The research question is whether experience in these games produces knowledge that transfers to new worlds, teammates, and situations. The longer-term goal is to study flocks of agents that can coordinate to build useful physical structures together.
 
 The gym provides executable simulations, procedural variation, multi-agent policy training, and ground-truth scoring. Its scenarios are small enough to probe systematically on a CPU and accept language-model policies through the same interface.
 
@@ -99,6 +99,14 @@ The environments here implement symbolic transitions, discrete actions and playe
 4. **Train and transfer.** Train a policy inside the learned model and evaluate it in the original simulator, with new teammates and world parameters. Report real-environment performance, transfer, forgetting and recovery after an observation reset.
 
 The [Dreamed Carts](https://thenthfool.github.io/diffuse-dream/carts/#chase) experiments provide a possible extension to visual environments. Generated executable games could supply ground-truth transition functions and renderings, while the policies observe only game frames and actions. These are proposed research experiments alongside the existing gym.
+
+## Long-term direction — collective construction
+
+Imagine a flock of agents weaving a large basket. Each agent has a limited view of the structure and can gather, carry, position, or manipulate material. The workers must negotiate how to divide the work, form a coherent pattern through local actions, and adapt as the geometry and mechanical constraints of the emerging basket change.
+
+A first simulation could use discrete connections between pieces, then extend to deformable strips with contact, friction, and bending. The completed basket supplies objective tests of the group's performance, including enclosed volume, structural integrity under load, material efficiency, and completion time.
+
+This setting connects multi-agent policy learning with physics simulation. It raises questions about how useful roles and shared plans emerge, how agents learn and communicate reusable construction skills, and how the group recovers when workers fail or the partially built structure is damaged. Changing the target geometry, material properties, and team composition would provide controlled tests of generalization.
 
 ## Model-backed policies
 
