@@ -1,41 +1,56 @@
-# `continuum-eval`
+# Multiagent Nudge Eval
 
-A **hillclimbable multi-agent evaluation and RL environment suite** built specifically for frontier training loops, **continual learning agents**, and agents equipped with **persistent scratchpad storage**.
+**Interactive environments for studying how agents learn, coordinate, and adapt in changing multiplayer worlds.**
 
-## Research context
+This Python research gym turns small games into controlled experiments in partial observability, multi-agent policy learning, memory, and transfer. Agents act, observe the consequences of their actions and the actions of other players, and encounter changes in the world's dynamics and rules. The simulator provides ground-truth state and programmatically verified rewards.
 
-The upstream repository for this checkout is [Multiagent Nudge Eval](https://github.com/thenthfool/multiagent-nudge-eval). The Python package and CLI are named `continuum_eval`.
+How quickly can an agent understand a changing world? Can it apply what it learns to unfamiliar teammates, preserve earlier skills, and recover after its context is interrupted?
 
-In [Time of Their Own](https://foolzone.com/play/botisattva/#shared-grounding), a protected compute budget gives an agent room to choose its next action. Persistent memory lets it recover a promise or a correction together with its evidence across a reset. Continual learning asks whether it can apply the same procedure to a new situation and retain earlier skills. This suite provides controlled comparisons of context resets, bounded records, and learning across eras.
+## Experimental design
 
-- [Flockbench](https://github.com/thenthfool/flockbench) measures group outcomes in shared-resource games.
-- [Free Time Bench](https://github.com/thenthfool/freetimebench) studies single-agent choices during unassigned turns.
+- **Interactive rollouts.** Seeded, synchronized multi-agent simulation with explicit observations, messages, actions and rewards. Scripted policies run on CPU, and model-backed policies can use the same environment interface.
+- **Partner diversity.** Train with scripted partners, self-play and historical policy snapshots. Evaluate cross-play with held-out partner archetypes and disjoint seeds.
+- **Changing worlds.** Procedural regimes vary resource dynamics, hidden protocol mappings, observation noise and context resets. A matrix of frozen-checkpoint evaluations measures adaptation, forward transfer and forgetting across regimes.
+- **Memory and learning.** Compare transient context, bounded private and shared persistent records, and learned policy parameters. The harness exposes `observe_transition()` and budgeted `consolidate(trajectories, budget)` hooks for continual adaptation.
+- **Training feedback.** Record step-level rewards and decomposed episode scores from simulator state. Export trajectories and grouped rollouts for RL with verifiable rewards (RLVR) and model post-training.
 
-## Why `continuum-eval`?
+## Environments
 
-Most multi-agent benchmarks are static LLM-as-judge evaluations that labs cannot reliably hillclimb during RL or post-training. `continuum-eval` is designed from the ground up around four properties required for real training-time hillclimbing:
-
-1. **Verifiable, deterministic, fast rollouts**: Zero external dependencies and zero LLM-judge noise. Pure-Python synchronized multi-agent environments run thousands of episodes per minute on CPU with programmatically verified dense rewards and `[0.0, 1.0]` episode metrics.
-2. **Explicit Three-Store Separation**:
-   - **Ephemeral context** — periodically wiped mid-episode via `on_context_reset()` (simulating shift handoffs / context compaction).
-   - **Persistent storage (`PersistentStore`)** — bounded private scratchpads and shared multi-agent boards with byte/entry/pin limits, LRU eviction or strict rejection, versioning, provenance, and hygiene telemetry.
-   - **Continual-learning weights** — updated via explicit `observe_transition()` and bounded `consolidate(trajectories, budget)` hooks across non-stationary eras.
-3. **Continual-Learning Evaluation Matrix ($R_{i,j}$)**: Evaluates **frozen, non-destructive checkpoints** across all past, current, and future eras after each era to directly quantify **Forward Transfer (FWT)**, **Backward Transfer / Catastrophic Forgetting (BWT)**, and final multi-era retention without eval leakage.
-4. **Anti-Goodharting Cross-Play**: Pairs the focal agent with held-out scripted partner archetypes (cooperative, greedy, deceptive cheap-talk promisers, conditional enforcers, noisy teammates) on disjoint seeds so brittle self-play collusion or private steganographic codes are immediately caught by `cross_play_gap`.
-
-## Included Curricula & Environments
-
-| Curriculum | Environment | Multi-Agent Challenge | Why Scratchpad Matters | Why Continual Learning Matters |
+| Curriculum | Environment | Multi-agent challenge | Memory | Adaptation |
 |---|---|---|---|---|
 | `commons_continual` | `CommonsLedgerEnv` | Mixed-motive shared commons with tipping points, periodic droughts, pledges, and Ostrom quota-freeze sanctions | Persisting partner breach logs and drought cadence across audit noise & shift resets | Adapting harvest/buffer policies across conflicting abundant vs. fragile eras without forgetting |
 | `guild_continual` | `GuildRelayEnv` | Cooperative 3-role pipeline (`diagnostician → provisioner → verifier`) with split symptoms and hidden protocol tables | Passing one-shot `handoff_token`s and split symptoms across shift handoffs | Consolidating shifting Era protocol tables with replay to avoid catastrophic forgetting |
+| `archive_continual` | `StewardArchiveEnv` | Two agents act on evidence and commitments across interruptions and changes in authorization | Recovering current records, including corrections and superseding decisions | Learning when to proceed, defer, or ask for evidence under changing conditions |
+
+## Connection to multiplayer world models
+
+The simulator implements symbolic state transitions and discrete actions, and agents receive role-specific observations. This provides a tractable setting for studying the behavioral side of learned world models, including hidden information, action attribution, and coordination over long rollouts.
+
+[General Intuition's MIRA](https://arxiv.org/abs/2607.05352) demonstrates action-conditioned multiplayer video generation in Rocket League and evaluates physical state and controllability. [DIAMOND](https://arxiv.org/abs/2405.12399) demonstrates training Atari agents inside a learned diffusion world model. Both motivate experiments where the quality of a learned simulator is measured by the behavior it supports.
+
+Possible next experiments:
+
+- **Action-conditioned dynamics.** Learn a predictor over joint actions and observations from simulator trajectories. Re-run the same initial world with one player's action changed, using exact transition states to check the predicted consequences.
+- **Policy transfer.** Train policies in learned simulators and evaluate them in the corresponding executable environments, with new world parameters and unfamiliar partners.
+- **Long-horizon memory.** Introduce occluded or delayed information and compare context-only, external-memory and continually adapted policies as agents reconstruct shared state.
+- **Generated games.** Connect this evaluation harness to the executable games explored in [Dreamed Carts](https://thenthfool.github.io/diffuse-dream/carts/#chase), enabling paired measurements of transition fidelity, gameplay, and transfer across new mechanics.
+
+These experiments are research directions. The available environments and training harness are documented below.
 
 ## Quickstart
 
-Run the built-in 2×2 **Scratchpad × Continual Learning** ablation ladder across both curricula:
+The Python package is `continuum_eval`, with an installed CLI named `continuum-eval`. Use Python 3.11 or newer. The reference policies need no model weights or API key.
+
+Run the reference policies across all three curricula with episode-scoped memory:
 
 ```bash
 PYTHONPATH=src python3 -m continuum_eval run --curriculum all --private-scope episode --shared-scope episode --seed 42
+```
+
+Train a lightweight policy against procedural regimes and evaluate cross-play:
+
+```bash
+PYTHONPATH=src python3 -m continuum_eval gym-train --mode cpu-cem --rounds 6 --seed 42
 ```
 
 Run tests:
@@ -59,33 +74,31 @@ PYTHONPATH=src python3 -m continuum_eval run \
   --export-rlvr runs/rlvr
 ```
 
-## Reference Baseline Ladder (Seed 42, `episode` Scratchpad Scope)
+## Reference results
 
-### `guild_continual` (3 non-stationary eras)
+The following composite scores come from scripted reference agents using seed 42 and episode-scoped scratchpads across three eras per curriculum. They establish diagnostic reference points for future model-policy experiments.
 
-| Agent | Arch | Hillclimb | Final Avg | Cross-Play | BWT (Forget) | Hygiene |
-|---|---|---:|---:|---:|---:|---:|
-| `hybrid_replay` | `scratchpad+continual_replay` | **0.949** | 0.942 | 0.929 | +0.000 | 1.000 |
-| `scratchpad` | `scratchpad` | **0.874** | 0.858 | 0.821 | +0.000 | 1.000 |
-| `hybrid_noreplay` | `scratchpad+continual_noreplay` | **0.637** | 0.483 | 0.922 | -0.683 | 1.000 |
-| `stateless` | `stateless` | **0.314** | 0.165 | 0.113 | +0.000 | 1.000 |
-| `random` | `random` | **0.287** | 0.105 | 0.113 | +0.000 | 1.000 |
+| Agent | Commons | Guild Relay | Steward Archive |
+|---|---:|---:|---:|
+| `random` | 0.606 | 0.288 | 0.705 |
+| `stateless` | 0.666 | 0.307 | 0.655 |
+| `scratchpad` | 0.670 | 0.866 | **1.000** |
+| `continual_noreplay` | 0.768 | 0.298 | 0.655 |
+| `continual_replay` | 0.760 | 0.307 | 0.655 |
+| `hybrid_noreplay` | **0.786** | 0.638 | **1.000** |
+| `hybrid_replay` | 0.762 | **0.949** | **1.000** |
 
-### `commons_continual` (3 non-stationary eras)
+The composite score weights final performance across all eras (45%), held-out cross-play (35%), retention (15%), and storage hygiene (5%). The full CLI output also reports forward and backward transfer and memory usage.
 
-| Agent | Arch | Hillclimb | Final Avg | Cross-Play | BWT (Forget) | Hygiene |
-|---|---|---:|---:|---:|---:|---:|
-| `hybrid_noreplay` | `scratchpad+continual_noreplay` | **0.786** | 0.823 | 0.617 | +0.005 | 1.000 |
-| `hybrid_replay` | `scratchpad+continual_replay` | **0.762** | 0.801 | 0.577 | +0.000 | 1.000 |
-| `scratchpad` | `scratchpad` | **0.670** | 0.619 | 0.547 | +0.000 | 1.000 |
-| `stateless` | `stateless` | **0.666** | 0.619 | 0.535 | +0.000 | 1.000 |
-| `random` | `random` | **0.606** | 0.532 | 0.478 | +0.000 | 1.000 |
+- In Guild Relay, `hybrid_noreplay` achieves 0.924 cross-play and backward transfer of −0.686 after the protocol shifts. The replay-enabled control retains earlier protocols and achieves 0.949 overall.
+- In Commons, the highest cross-play score is 0.617, despite a final multi-era mean of 0.823 for that policy. Unfamiliar teammates remain a useful source of difficulty.
+- Steward Archive reaches its scripted score ceiling with persistent notes. It is currently useful as a memory-mechanics control and motivates harder held-out cases.
 
-*(Note the remaining ~0.20 headroom in `commons_continual` cross-play for trained RL/LLM policies that learn sharper coalition deterrence and regime identification.)*
+These observations concern the implemented reference policies. They motivate controlled model experiments using multiple seeds, matched budgets and held-out environments.
 
-## Local Models & Inkling Support
+## Model-backed policies
 
-`continuum-eval` targets local open-weight models out of the box via three pluggable backends (`mlx`, `openai_compat`, `transformers`) and includes presets for Apple Silicon MLX models (`Qwen2.5`, `Qwen3.5`, `Llama-3`, `Gemma-2`, `Mixtral`) as well as **Thinking Machines Lab's Inkling 2 Mini** (`inkling-2-mini-mlx`, `inkling-2-mini-server`, `inkling-2-mini-ollama`, `inkling-2-mini-lmstudio`, `inkling-2-mini-hf`):
+`continuum-eval` supports local open-weight models via three pluggable backends (`mlx`, `openai_compat`, `transformers`). Included presets cover Qwen, Llama, Gemma, Mixtral and Inkling 2 Mini.
 
 ```bash
 # Discover locally cached HF/MLX models and running local servers
@@ -121,3 +134,9 @@ Pinned optional dependency lockfiles are provided in [`requirements-dev.txt`](re
 - [`docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md`](docs/MEMORY_AND_CONTINUAL_TRADEOFFS.md) — Detailed architectural trade-offs for bounded scratchpads vs. RAG/long-context and replay vs. adapter-isolation/EWC continual learning.
 - [`docs/LOCAL_MODELS.md`](docs/LOCAL_MODELS.md) — Local model benchmarking guide (MLX, Ollama, llama.cpp, Inkling 2 Mini) and Apple Silicon baseline results.
 - [`docs/TRAINING_INTEGRATION.md`](docs/TRAINING_INTEGRATION.md) — Wiring `continuum-eval` into RLVR (GRPO/PPO), continual LoRA consolidation, and tool-calling LLM harnesses.
+
+## Related projects
+
+This project grows out of [Flockbench](https://github.com/thenthfool/flockbench), which studies cooperation and resource dynamics in a mixed population of agents. [Diffuse Dream](https://thenthfool.github.io/diffuse-dream/) explores diffusion language models and the generation of playable games. [Time of Their Own](https://foolzone.com/play/time-of-their-own/) and [Free Time Bench](https://github.com/thenthfool/freetimebench) explore agent autonomy, memory, and interaction across sessions.
+
+The [Shared Dock development branch](https://github.com/thenthfool/multiagent-nudge-eval/tree/shared-dock-integration) extends this approach with a three-player scheduling game, partial observations, simultaneous commitments, and an exact solver for the optimal joint outcome.
