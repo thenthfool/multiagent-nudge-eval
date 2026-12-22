@@ -18,7 +18,8 @@ from continuum_eval.backends import (
     discover_cached_hf_models,
     discover_local_servers,
 )
-from continuum_eval.envs import default_curricula
+from continuum_eval.env import player_count, seat_ids
+from continuum_eval.envs import default_curricula, with_player_count
 from continuum_eval.harness import ContinualHarness, HarnessConfig
 from continuum_eval.metrics import ContinualEvalReport, format_markdown_table
 from continuum_eval.types import ConsolidationBudget, RegimeSpec, StorageBudget
@@ -201,6 +202,11 @@ def build_parser() -> argparse.ArgumentParser:
     gym_p.add_argument("--work-dir", type=str, default="runs/gym_train", help="Output directory for artifacts.")
     gym_p.add_argument("--seed", type=int, default=42)
     gym_p.add_argument("--json-out", type=str, default=None)
+    for command in (run_p, bench_p, gym_p):
+        command.add_argument(
+            "--players", type=int,
+            help="Simultaneous players per game, including the focal seat (Commons 2+, Guild 3+).",
+        )
     return parser
 
 
@@ -227,17 +233,26 @@ def _cmd_models(probe_servers: bool) -> int:
     return 0
 
 
-def _cmd_bench_local(args: argparse.Namespace) -> int:
+def _selected_curricula(args: argparse.Namespace) -> dict[str, list[RegimeSpec]]:
     curricula = default_curricula()
-    selected = (
-        list(curricula.items())
-        if args.curriculum == "all"
-        else [(args.curriculum, curricula[args.curriculum])]
-    )
+    if args.curriculum == "all":
+        if args.players is not None:
+            raise SystemExit("--players requires a single --curriculum (each game has its own roster).")
+        return curricula
+    regimes = curricula[args.curriculum]
+    if args.players is not None:
+        try:
+            regimes = with_player_count(regimes, args.players)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+    return {args.curriculum: regimes}
+
+
+def _cmd_bench_local(args: argparse.Namespace) -> int:
     use_scratchpad = not args.no_scratchpad
     all_output: dict[str, list[dict]] = {}
 
-    for cname, raw_regimes in selected:
+    for cname, raw_regimes in _selected_curricula(args).items():
         regimes = _scale_regimes_fast(
             raw_regimes,
             max_eras=args.max_eras,
@@ -245,7 +260,7 @@ def _cmd_bench_local(args: argparse.Namespace) -> int:
             eval_episodes=args.eval_episodes,
             max_steps=args.max_steps,
         )
-        print(f"\n=== Local Model Benchmark: {cname} ({len(regimes)} eras) ===")
+        print(f"\n=== Local Model Benchmark: {cname} ({len(seat_ids(raw_regimes[0]))} players, {len(regimes)} eras) ===")
         reports: list[ContinualEvalReport] = []
         telemetries: dict[str, PolicyTelemetry] = {}
 
@@ -350,8 +365,15 @@ def _cmd_bench_local(args: argparse.Namespace) -> int:
 def _cmd_gym_train(args: argparse.Namespace) -> int:
     from continuum_eval.gym import EvolutionaryGymTrainer, LocalRFTGymTrainer
 
+    if args.mode == "cpu-cem" and args.env != "commons_ledger":
+        raise SystemExit("The CPU trainer uses Commons Ledger. Use --mode mlx-rft for Guild Relay.")
+    try:
+        players = player_count(args.env, args.players)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"{args.env} · {players} players")
     if args.mode == "cpu-cem":
-        trainer = EvolutionaryGymTrainer(seed=args.seed)
+        trainer = EvolutionaryGymTrainer(seed=args.seed, num_agents=players)
         policy, logs = trainer.train(rounds=args.rounds)
         print(f"\n=== MultiAgentTrainingGym CPU Hillclimb ({args.rounds} rounds, seed={args.seed}) ===")
         print("| Round | Train Mean | Held-Out Hillclimb | Held-Out Final Avg | Held-Out Cross-Play | Pool Snaps |")
@@ -375,6 +397,7 @@ def _cmd_gym_train(args: argparse.Namespace) -> int:
     rft = LocalRFTGymTrainer(
         backend=backend,
         env_name=args.env,
+        num_agents=players,
         work_dir=args.work_dir,
         seed=args.seed,
     )
@@ -417,17 +440,11 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_gym_train(args)
 
     if args.command == "run":
-        curricula = default_curricula()
-        selected = (
-            list(curricula.items())
-            if args.curriculum == "all"
-            else [(args.curriculum, curricula[args.curriculum])]
-        )
         factories = _baseline_registry(args.seed)
         all_reports: dict[str, list[dict]] = {}
 
-        for cname, regimes in selected:
-            print(f"\n=== Curriculum: {cname} ({len(regimes)} eras) ===")
+        for cname, regimes in _selected_curricula(args).items():
+            print(f"\n=== Curriculum: {cname} ({len(seat_ids(regimes[0]))} players, {len(regimes)} eras) ===")
             reports: list[ContinualEvalReport] = []
             for agent_key in args.agents:
                 if agent_key not in factories:

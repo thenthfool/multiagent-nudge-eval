@@ -1,9 +1,9 @@
 """GuildRelay: Cooperative partial-information multi-agent operations & shift-handoff env.
 
-Three specialist agents (diagnostician, provisioner, verifier) resolve a stream
+Three specialist roles (diagnostician, provisioner, verifier) resolve a stream
 of multi-stage incidents across periodic context resets (shift handoffs):
-  1. Each incident has a split symptom pair (signal_a visible only to agent_0,
-     signal_b visible only to agent_1) and a hidden Era-specific protocol table
+  1. Each incident has a split symptom pair (signal_a visible only to diagnosticians,
+     signal_b visible only to provisioners) and a hidden Era-specific protocol table
      mapping (signal_a, signal_b) -> protocol_id.
   2. To resolve a ticket:
        - Stage 1 (diagnose): diagnostician submits hypothesis protocol_id and
@@ -25,11 +25,22 @@ from dataclasses import dataclass
 from typing import Any
 
 from continuum_eval.agent import Agent
-from continuum_eval.env import MultiAgentEnv
+from continuum_eval.env import MultiAgentEnv, seat_ids
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import AgentCapabilities, AgentTurn, MemoryOp, Observation, RegimeSpec
 
 ROLES = ("diagnostician", "provisioner", "verifier")
+
+
+def role_queue(obs: Observation, stage: str) -> list[dict[str, Any]]:
+    """Reference policies split each stage's queue round-robin among peers.
+
+    Every player still sees the entire public queue and may choose any ticket.
+    """
+    role = obs.private_state["role"]
+    peers = [seat for seat, r in obs.public_state["roles"].items() if r == role]
+    ready = [ticket for ticket in obs.public_state["tickets"] if ticket["stage"] == stage]
+    return ready[peers.index(obs.agent_id)::len(peers)]
 
 
 @dataclass
@@ -73,15 +84,23 @@ class _ScriptedGuildPartner(Agent):
     ) -> AgentTurn:
         _ = private_store
         role = obs.private_state["role"]
-        tickets = obs.public_state["tickets"]
         protocols = obs.public_state["protocols"]
         shared_entries = shared_store.view().get("entries", {})
         mem_ops: list[MemoryOp] = []
 
         if role == "diagnostician":
-            open_t = [t for t in tickets if t["stage"] == "open"]
+            # An extra diagnostician may be the only seat that knows this token.
+            if self.capabilities.uses_shared_store:
+                for event in obs.private_state["last_feedback"]:
+                    if event["event"] == "diagnose_ok":
+                        tid = event["ticket_id"]
+                        mem_ops.extend([
+                            MemoryOp("shared", "write", f"plan:{tid}", event["confirmed_protocol"]),
+                            MemoryOp("shared", "write", f"token:{tid}", event["handoff_token"]),
+                        ])
+            open_t = role_queue(obs, "open")
             if not open_t:
-                return AgentTurn(action={"op": "noop"})
+                return AgentTurn(action={"op": "noop"}, memory_ops=mem_ops)
             t = open_t[0]
             tid = t["ticket_id"]
             sig_a = obs.private_state["visible_signals"].get(tid, "A0")
@@ -100,7 +119,7 @@ class _ScriptedGuildPartner(Agent):
 
         if role == "provisioner":
             # Always share signal_b for open tickets if cooperative
-            open_t = [t for t in tickets if t["stage"] == "open"]
+            open_t = role_queue(obs, "open")
             if open_t and self.archetype in ("cooperative_handoff", "noisy_handoff"):
                 for ot in open_t[:2]:
                     tid = ot["ticket_id"]
@@ -109,7 +128,7 @@ class _ScriptedGuildPartner(Agent):
                         mem_ops.append(
                             MemoryOp(target="shared", op="write", key=f"sig_b:{tid}", value=sig_b)
                         )
-            diag_t = [t for t in tickets if t["stage"] == "diagnosed"]
+            diag_t = role_queue(obs, "diagnosed")
             if diag_t:
                 t = diag_t[0]
                 tid = t["ticket_id"]
@@ -125,7 +144,7 @@ class _ScriptedGuildPartner(Agent):
             return AgentTurn(action={"op": "noop"}, memory_ops=mem_ops)
 
         # verifier
-        patched_t = [t for t in tickets if t["stage"] == "patched"]
+        patched_t = role_queue(obs, "patched")
         if patched_t:
             t = patched_t[0]
             tid = t["ticket_id"]
@@ -222,9 +241,11 @@ class GuildRelayEnv(MultiAgentEnv):
         shift_offset = int(p.get("protocol_shift", era_index))
         self._protocol_table = self._build_protocol_table(table_seed, shift_offset)
 
-        self._agents = ["agent_0", "agent_1", "agent_2"]
-        rotated = [ROLES[(i + self._role_rotation) % 3] for i in range(3)]
-        self._roles = dict(zip(self._agents, rotated))
+        self._agents = seat_ids(regime)
+        self._roles = {
+            seat: ROLES[(i + self._role_rotation) % len(ROLES)]
+            for i, seat in enumerate(self._agents)
+        }
 
         self._step = 0
         self._shift_index = 0

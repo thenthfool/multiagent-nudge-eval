@@ -11,7 +11,7 @@ from typing import Any, Callable
 from continuum_eval.agent import Agent
 from continuum_eval.agents.local_policy import LocalModelAgent
 from continuum_eval.backends.mlx_backend import MLXLoRAConsolidator
-from continuum_eval.env import MultiAgentEnv
+from continuum_eval.env import MultiAgentEnv, seat_ids
 from continuum_eval.envs import make_env
 from continuum_eval.gating import ConsolidationGate, PromotionCoordinator
 from continuum_eval.metrics import ContinualEvalReport, compute_continual_summary
@@ -277,17 +277,16 @@ class ContinualHarness:
         if not regimes:
             raise ValueError("Curriculum must contain at least one RegimeSpec.")
 
-        # Determine agent slots from the first regime.
-        first_env = make_env(regimes[0].env_name)
-        num_agents = int(regimes[0].env_params.get("num_agents", 3))
-        agent_ids = [f"agent_{i}" for i in range(num_agents)]
+        # Persistent policies and private stores follow the same seats across eras.
+        agent_ids = seat_ids(regimes[0])
+        if any(seat_ids(regime) != agent_ids for regime in regimes[1:]):
+            raise ValueError("A continual curriculum requires the same player count in every era.")
         live_agents = {aid: agent_factory(aid) for aid in agent_ids}
         live_private = {
             aid: PersistentStore(f"private_{aid}", self.config.private_budget)
             for aid in agent_ids
         }
         live_shared = PersistentStore("shared_board", self.config.shared_budget)
-        _ = first_env
 
         # 1. Zero-shot baseline across all eras before any training occurs.
         static_telemetry: dict[str, float] = {
@@ -350,6 +349,7 @@ class ContinualHarness:
                 storage_summary=static_telemetry,
             )
             return ContinualEvalReport(
+                num_agents=len(agent_ids),
                 agent_name=agent_label or sample_agent.name,
                 curriculum_name=curriculum_name,
                 architecture_tag=sample_agent.capabilities.architecture_tag,
@@ -485,6 +485,7 @@ class ContinualHarness:
 
         sample_agent = live_agents[agent_ids[0]]
         return ContinualEvalReport(
+            num_agents=len(agent_ids),
             agent_name=agent_label or sample_agent.name,
             curriculum_name=curriculum_name,
             architecture_tag=sample_agent.capabilities.architecture_tag,

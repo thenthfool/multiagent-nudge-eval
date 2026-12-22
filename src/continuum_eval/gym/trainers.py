@@ -14,7 +14,7 @@ from continuum_eval.agents.local_policy import LocalModelAgent, PolicyTelemetry
 from continuum_eval.backends.base import LocalBackend
 from continuum_eval.backends.mlx_backend import MLXLoRAConsolidator, TrainRunner
 from continuum_eval.checkpoints import CheckpointLedger, PolicyRef
-from continuum_eval.envs import default_curricula
+from continuum_eval.envs import default_curricula, with_player_count
 from continuum_eval.gating import ConsolidationGate, PromotionCoordinator
 from continuum_eval.gym.env_wrapper import GymConfig, MultiAgentTrainingGym
 from continuum_eval.gym.population import PartnerPool, PartnerPoolConfig
@@ -194,7 +194,10 @@ class EvolutionaryGymTrainer:
         "pledge_honesty": (0.0, 1.0),
     }
 
-    def __init__(self, seed: int = 42, *, population_size: int = 8, episodes_per_cand: int = 4) -> None:
+    def __init__(
+        self, seed: int = 42, *, population_size: int = 8, episodes_per_cand: int = 4,
+        num_agents: int = 3,
+    ) -> None:
         self.seed = seed
         self.population_size = population_size
         self.episodes_per_cand = episodes_per_cand
@@ -205,7 +208,7 @@ class EvolutionaryGymTrainer:
             seed=seed,
         )
         self.gym = MultiAgentTrainingGym(
-            GymConfig(env_name="commons_ledger", difficulty=0.65, seed=seed),
+            GymConfig(env_name="commons_ledger", difficulty=0.65, seed=seed, num_agents=num_agents),
             partner_pool=self.pool,
         )
         self.batcher = GRPOBatcher(self.gym)
@@ -220,7 +223,7 @@ class EvolutionaryGymTrainer:
         return out
 
     def _eval_heldout(self, policy: ParametricCommonsPolicy) -> dict[str, float]:
-        regimes = default_curricula()["commons_continual"]
+        regimes = with_player_count(default_curricula()["commons_continual"], self.gym.sampler.num_agents)
         harness = ContinualHarness(
             HarnessConfig(
                 private_budget=StorageBudget(persistence_scope="episode"),
@@ -260,7 +263,7 @@ class EvolutionaryGymTrainer:
                 heldout_cross_play=s0["cross_play_avg"],
                 heldout_bwt=s0["backward_transfer"],
                 partner_pool_snapshots=self.pool.num_snapshots,
-                extra={"params": {k: round(v, 3) for k, v in policy.params.items()}},
+                extra={"num_agents": self.gym.sampler.num_agents, "params": {k: round(v, 3) for k, v in policy.params.items()}},
             )
         )
 
@@ -307,7 +310,7 @@ class EvolutionaryGymTrainer:
                     heldout_cross_play=heldout["cross_play_avg"],
                     heldout_bwt=heldout["backward_transfer"],
                     partner_pool_snapshots=self.pool.num_snapshots,
-                    extra={"params": {k: round(v, 3) for k, v in policy.params.items()}},
+                    extra={"num_agents": self.gym.sampler.num_agents, "params": {k: round(v, 3) for k, v in policy.params.items()}},
                 )
             )
 
@@ -331,6 +334,7 @@ class LocalRFTGymTrainer:
         backend: LocalBackend,
         *,
         env_name: str = "commons_ledger",
+        num_agents: int = 3,
         work_dir: str | Path = "runs/gym_rft",
         seed: int = 42,
         max_tokens: int = 128,
@@ -355,6 +359,7 @@ class LocalRFTGymTrainer:
         self.gym = MultiAgentTrainingGym(
             GymConfig(
                 env_name=env_name,
+                num_agents=num_agents,
                 difficulty=0.5,
                 seed=seed,
                 seed_policy=self.seed_policy,
@@ -494,6 +499,7 @@ class LocalRFTGymTrainer:
         mean_score = sum(g.mean_score for g in groups) / max(1, len(groups))
         return {
             "round_index": round_index,
+            "num_agents": self.gym.sampler.num_agents,
             "mean_group_score": round(mean_score, 6),
             "exported_trajectories": exported,
             "jsonl_path": str(jsonl_path),

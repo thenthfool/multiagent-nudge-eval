@@ -22,6 +22,7 @@ class ContinualEvalReport:
     storage_summary: dict[str, float] = field(default_factory=dict)
     summary: dict[str, float] = field(default_factory=dict)
     gate_decisions: list[dict[str, Any]] = field(default_factory=list)
+    num_agents: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -39,6 +40,8 @@ class ContinualEvalReport:
             "storage_summary": {k: round(v, 6) for k, v in self.storage_summary.items()},
             "summary": {k: round(v, 6) for k, v in self.summary.items()},
         }
+        if self.num_agents is not None:
+            out["num_agents"] = self.num_agents
         if self.gate_decisions:
             out["gate_decisions"] = self.gate_decisions
         return out

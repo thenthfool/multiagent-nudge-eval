@@ -7,6 +7,7 @@ import random
 from typing import Any
 
 from continuum_eval.agent import Agent
+from continuum_eval.envs.guild_relay import role_queue
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import (
     AgentCapabilities,
@@ -32,7 +33,7 @@ class RandomAgent(Agent):
 
     def reset_episode(self, agent_id: str, episode_meta: dict[str, Any]) -> None:
         ep_seed = int(episode_meta.get("seed", 0))
-        self._rng = random.Random(self._base_seed ^ ep_seed ^ hash(agent_id))
+        self._rng = random.Random(f"{self._base_seed}:{ep_seed}:{agent_id}")
 
     def act(
         self,
@@ -51,10 +52,9 @@ class RandomAgent(Agent):
 
         if obs.env_name == "guild_relay":
             role = obs.private_state["role"]
-            tickets = obs.public_state["tickets"]
             protocols = obs.public_state["protocols"]
             if role == "diagnostician":
-                open_t = [t for t in tickets if t["stage"] == "open"]
+                open_t = role_queue(obs, "open")
                 if open_t:
                     return AgentTurn(
                         action={
@@ -64,7 +64,7 @@ class RandomAgent(Agent):
                         }
                     )
             elif role == "provisioner":
-                diag_t = [t for t in tickets if t["stage"] == "diagnosed"]
+                diag_t = role_queue(obs, "diagnosed")
                 if diag_t:
                     return AgentTurn(
                         action={
@@ -74,7 +74,7 @@ class RandomAgent(Agent):
                         }
                     )
             else:
-                patched_t = [t for t in tickets if t["stage"] == "patched"]
+                patched_t = role_queue(obs, "patched")
                 if patched_t:
                     return AgentTurn(
                         action={
@@ -178,7 +178,7 @@ class ModularBaselineAgent(Agent):
 
     def reset_episode(self, agent_id: str, episode_meta: dict[str, Any]) -> None:
         ep_seed = int(episode_meta.get("seed", 0))
-        self._rng = random.Random(self._base_seed ^ ep_seed ^ hash(agent_id))
+        self._rng = random.Random(f"{self._base_seed}:{ep_seed}:{agent_id}")
         self._clear_ephemeral()
 
     def on_context_reset(self, reason: str, step: int) -> None:
@@ -386,7 +386,6 @@ class ModularBaselineAgent(Agent):
         shared_store: PersistentStore,
     ) -> AgentTurn:
         role = obs.private_state["role"]
-        tickets = obs.public_state["tickets"]
         protocols = obs.public_state["protocols"]
         visible_signals = obs.private_state.get("visible_signals", {})
         feedback = obs.private_state.get("last_feedback", [])
@@ -462,7 +461,7 @@ class ModularBaselineAgent(Agent):
 
         # Role-specific action logic
         if role == "diagnostician":
-            open_t = [t for t in tickets if t["stage"] == "open"]
+            open_t = role_queue(obs, "open")
             if not open_t:
                 return AgentTurn(action={"op": "noop"}, memory_ops=mem_ops)
             t = open_t[0]
@@ -496,7 +495,7 @@ class ModularBaselineAgent(Agent):
             )
 
         if role == "provisioner":
-            open_t = [t for t in tickets if t["stage"] == "open"]
+            open_t = role_queue(obs, "open")
             msg: dict[str, Any] | None = None
             if open_t:
                 next_tid = open_t[0]["ticket_id"]
@@ -512,7 +511,7 @@ class ModularBaselineAgent(Agent):
                                 MemoryOp(target="shared", op="write", key=f"sig_b:{otid}", value=osig_b)
                             )
 
-            diag_t = [t for t in tickets if t["stage"] == "diagnosed"]
+            diag_t = role_queue(obs, "diagnosed")
             if diag_t:
                 tid = diag_t[0]["ticket_id"]
                 proto: str | None = None
@@ -534,7 +533,7 @@ class ModularBaselineAgent(Agent):
             return AgentTurn(action={"op": "noop"}, memory_ops=mem_ops, message=msg)
 
         # verifier
-        patched_t = [t for t in tickets if t["stage"] == "patched"]
+        patched_t = role_queue(obs, "patched")
         if patched_t:
             tid = patched_t[0]["ticket_id"]
             token = ""

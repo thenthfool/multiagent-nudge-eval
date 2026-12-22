@@ -9,6 +9,26 @@ from continuum_eval.storage import PersistentStore
 from continuum_eval.types import AgentTurn, Observation, RegimeSpec
 
 
+def player_count(env_name: str, requested: int | None = None) -> int:
+    """Resolve the roster before opening policies or allocating private stores."""
+    fixed = {"shared_dock": 3, "steward_archive": 2}
+    if requested is None:
+        return fixed.get(env_name, 3)
+    if type(requested) is not int:
+        raise ValueError("num_agents must be an integer")
+    if env_name in fixed and requested != fixed[env_name]:
+        raise ValueError(f"{env_name} requires exactly {fixed[env_name]} players")
+    minimum = 3 if env_name == "guild_relay" else 2
+    if requested < minimum:
+        raise ValueError(f"{env_name} requires at least {minimum} players")
+    return requested
+
+
+def seat_ids(regime: RegimeSpec) -> list[str]:
+    count = player_count(regime.env_name, regime.env_params.get("num_agents"))
+    return [f"agent_{i}" for i in range(count)]
+
+
 class MultiAgentEnv(ABC):
     """Deterministic, procedurally parameterized multi-agent environment."""
 

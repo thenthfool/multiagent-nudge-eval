@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any
 
 from continuum_eval.agent import Agent
-from continuum_eval.env import MultiAgentEnv
+from continuum_eval.env import MultiAgentEnv, player_count
 from continuum_eval.envs.shared_dock_memory import (
     DEFAULT_MEMORY_READ_BYTES,
     MEMORY_ARCHITECTURES,
@@ -61,8 +61,7 @@ class SharedDockEnv(MultiAgentEnv):
         shared_store: PersistentStore,
     ) -> dict[str, Observation]:
         params = regime.env_params
-        if params.get("num_agents", 3) != 3:
-            raise ValueError("Shared Dock requires three agents")
+        player_count(self.name, params.get("num_agents"))
         self.memory_variant = params.get("memory_variant")
         if self.memory_variant not in (None, REVOKED_RESERVATION):
             raise ValueError(f"unknown Shared Dock memory variant {self.memory_variant!r}")

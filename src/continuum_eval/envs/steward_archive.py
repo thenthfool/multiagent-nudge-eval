@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from continuum_eval.agent import Agent
-from continuum_eval.env import MultiAgentEnv
+from continuum_eval.env import MultiAgentEnv, player_count
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import AgentCapabilities, AgentTurn, MemoryOp, Observation, RegimeSpec
 
@@ -166,6 +166,7 @@ class StewardArchiveEnv(MultiAgentEnv):
         self._era_index = era_index
         self._episode_index = episode_index
         p = regime.env_params
+        player_count(self.name, p.get("num_agents"))
 
         self._num_cases = int(p.get("num_cases", 6))
         self._max_steps = int(p.get("max_steps", 18))

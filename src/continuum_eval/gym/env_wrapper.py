@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from continuum_eval.agent import Agent
+from continuum_eval.env import seat_ids
 from continuum_eval.envs import make_env
 from continuum_eval.gym.population import PartnerAssignment, PartnerPool
 from continuum_eval.gym.sampler import MAX_TRAIN_SEED_SPAN, RegimeSampler
@@ -43,6 +44,7 @@ class GymConfig:
     difficulty: float = 0.5
     seed: int = 0
     seed_policy: SeedPolicy | None = None
+    num_agents: int | None = None
 
 
 class MultiAgentTrainingGym:
@@ -70,6 +72,7 @@ class MultiAgentTrainingGym:
             seed=self.config.seed,
             difficulty=self.config.difficulty,
             seed_policy=self.config.seed_policy,
+            num_agents=self.config.num_agents,
         )
         self.partner_pool = partner_pool or PartnerPool(
             env_name=self.config.env_name,
@@ -134,6 +137,11 @@ class MultiAgentTrainingGym:
         chosen_regime = regime or self.sampler.sample_regime(difficulty=difficulty)
         chosen_seed = self.sampler.sample_seed(chosen_regime.seed_offset) if seed is None else seed
         self._validate_train_seed(chosen_seed, chosen_regime)
+        if chosen_regime.env_name != self.config.env_name:
+            raise ValueError("regime environment must match the gym environment")
+        agent_ids = seat_ids(chosen_regime)
+        if self.config.num_agents is not None and self.config.num_agents != len(agent_ids):
+            raise ValueError("regime player count must match GymConfig.num_agents")
         registered = focal_agent is not None and self.partner_pool.has_registered_members
         if fixed_partners is not None and not registered:
             raise ValueError("fixed_partners requires a focal agent and a registered partner pool")
@@ -142,9 +150,6 @@ class MultiAgentTrainingGym:
         self._current_regime = chosen_regime
         self._focal_id = focal_id
         self._done = True
-
-        num_agents = int(chosen_regime.env_params.get("num_agents", 3))
-        agent_ids = [f"agent_{i}" for i in range(num_agents)]
 
         private_stores = self.private_stores if set(self.private_stores) == set(agent_ids) else {}
         fresh_seats = set(self._partner_assignments)

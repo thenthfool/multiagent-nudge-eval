@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
+from continuum_eval.env import player_count
 from continuum_eval.seeds import SeedPolicy
 from continuum_eval.types import RegimeSpec
 
@@ -27,8 +28,10 @@ class RegimeSampler:
     seed: int = 0
     difficulty: float = 0.5  # 0.0 (gentle) -> 1.0 (hard)
     seed_policy: SeedPolicy | None = None
+    num_agents: int | None = None
 
     def __post_init__(self) -> None:
+        self.num_agents = player_count(self.env_name, self.num_agents)
         self._rng = random.Random(self.seed)
         self._counter = 0
 
@@ -62,7 +65,7 @@ class RegimeSampler:
                 env_name="commons_ledger",
                 description=f"Procedural commons training regime (d={d:.2f}).",
                 env_params={
-                    "num_agents": 3,
+                    "num_agents": self.num_agents,
                     "capacity": 100.0,
                     "initial_stock": round(self._rng.uniform(55.0, 75.0), 1),
                     "regen_rate": regen,
@@ -95,6 +98,7 @@ class RegimeSampler:
                 env_name="guild_relay",
                 description=f"Procedural guild relay training regime (d={d:.2f}).",
                 env_params={
+                    "num_agents": self.num_agents,
                     "num_signals_a": grid_n,
                     "num_signals_b": grid_n,
                     "num_protocols": n_proto,
@@ -117,7 +121,7 @@ class RegimeSampler:
                 era_id=f"train_dock_{self._counter:04d}",
                 env_name="shared_dock",
                 description=f"Procedurally generated Shared Dock jobs using {protocol}.",
-                env_params={"num_agents": 3, "protocol": protocol},
+                env_params={"num_agents": self.num_agents, "protocol": protocol},
                 partner_profile="cooperator",
                 train_episodes=1,
                 eval_episodes=1,

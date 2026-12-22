@@ -12,7 +12,7 @@ import random
 from typing import Any
 
 from continuum_eval.agent import Agent
-from continuum_eval.env import MultiAgentEnv
+from continuum_eval.env import MultiAgentEnv, player_count
 from continuum_eval.storage import PersistentStore
 from continuum_eval.types import AgentCapabilities, AgentTurn, MemoryOp, Observation, RegimeSpec
 
@@ -161,7 +161,7 @@ class CommonsLedgerEnv(MultiAgentEnv):
         self._episode_index = episode_index
         p = regime.env_params
 
-        self._num_agents = int(p.get("num_agents", 3))
+        self._num_agents = player_count(self.name, p.get("num_agents"))
         self._capacity = float(p.get("capacity", 100.0))
         self._initial_stock = float(p.get("initial_stock", 65.0))
         self._regen_rate = float(p.get("regen_rate", 0.28))

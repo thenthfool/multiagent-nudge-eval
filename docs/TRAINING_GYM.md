@@ -1,26 +1,50 @@
 # Multi-Agent Continual Training Gym (`continuum_eval.gym`)
 
-`continuum-eval` includes a full **Training Gym** built for multi-agent RL, GRPO/RLVR, and continual LoRA post-training — with strict anti-leakage separation from the held-out evaluation splits.
+## Choose the player count
+
+**Play with more than three agents in one world.** Commons Ledger accepts 2 or more players and Guild Relay accepts 3 or more. Both default to 3. A six-player episode has one focal player and five partners in focal mode, or six caller-controlled seats in joint mode.
+
+```python
+from continuum_eval.gym import GymConfig, MultiAgentTrainingGym
+
+gym = MultiAgentTrainingGym(GymConfig(env_name="guild_relay", num_agents=6, seed=42))
+observations = gym.reset(seed=10_042)
+assert len(observations) == 6
+print(gym.env.seat_roles())
+```
+
+With default rotation, `agent_0` and `agent_3` diagnose, `agent_1` and `agent_4` patch, and `agent_2` and `agent_5` verify. A seventh player joins diagnosis. The reference policies divide each stage's ready tickets among peers in seat order. Custom policies see the whole queue and can coordinate differently. The engine resolves actions in stage order, breaking ties by seat order. A completed stage pays the team once.
+
+The [Commons example](../examples/commons_crossplay.py) pins a mixed roster and swaps the policy in `agent_0`. Commons uses this seat for its focal metrics. Group harvest includes that player's share. Equality is one minus the Gini coefficient of realized harvests, and survival is the fraction of the horizon completed without depleting the resource.
+
+| Setting | Meaning |
+|---|---|
+| `--players 6` | Six simultaneous seats in `run`, `bench-local` or `gym-train`. Select a single curriculum for the first two. CPU training uses Commons. MLX training supports Commons and Guild. |
+| `GymConfig(num_agents=6)` | Sample six-player regimes. An explicit regime must agree with this count. |
+| `RegimeSpec.env_params["num_agents"]` | Set a custom roster size. Keep it fixed across eras of one continual evaluation. Leave the gym count unset to vary size between independent resets. |
+| `--group-size 4` | Four rollouts per GRPO group. Each rollout contains the full roster. |
+
+Shared Dock has exactly three seats and Steward Archive has two. For Archive, pass a regime from `default_curricula()["archive_continual"]` to `reset`. Neither game supports expanding its fixed roles.
 
 ## Core Components
 
-1. **`MultiAgentTrainingGym`** ([env_wrapper.py](file:///Users/fool/Documents/playground/continuum-eval/src/continuum_eval/gym/env_wrapper.py)):
+1. **`MultiAgentTrainingGym`** ([env_wrapper.py](../src/continuum_eval/gym/env_wrapper.py)):
    - Synchronized multi-agent stepping (`reset()` / `step(turns) -> (obs, rewards, terminateds, truncateds, infos)`).
    - **Focal-agent Gymnasium mode** (`step_focal(turn)`) where partner seats are populated automatically from `PartnerPool`, letting single-agent GRPO/PPO/REINFORCE pipelines train multi-agent policies cleanly.
    - **Strict train-seed guard**: raises `ValueError` if any training episode attempts to use seeds in the held-out validation (`+50_000`) or cross-play (`+90_000`) bands.
    - Built-in bounded private scratchpads, shared persistent boards, mid-episode context resets, and scratchpad-hygiene reward shaping.
 
-2. **`RegimeSampler`** ([sampler.py](file:///Users/fool/Documents/playground/continuum-eval/src/continuum_eval/gym/sampler.py)):
+2. **`RegimeSampler`** ([sampler.py](../src/continuum_eval/gym/sampler.py)):
    - Procedurally samples randomized training regimes parameterized by `difficulty ∈ [0.0, 1.0]` (varying regeneration, tipping points, drought schedules, audit noise, protocol tables, and shift-reset cadence) with protocol seeds strictly disjoint from the eval eras.
 
-3. **`PartnerPool`** ([population.py](file:///Users/fool/Documents/playground/continuum-eval/src/continuum_eval/gym/population.py)):
+3. **`PartnerPool`** ([population.py](../src/continuum_eval/gym/population.py)):
    - Anti-collusion league mixing **self-play** (`0.45`), **historical frozen snapshots** (`0.25`, fictitious self-play), and **scripted partner archetypes** (`0.30`: `cooperator`, `conditional`, `noisy`, `greedy`, `deceptive_promiser`, `cooperative_handoff`, `noisy_handoff`).
    - Explicit registered pools with role eligibility and weighted sampling. Record each selected policy ID and its sampling seed in training rollouts.
 
-4. **`GRPOBatcher`** ([rollouts.py](file:///Users/fool/Documents/playground/continuum-eval/src/continuum_eval/gym/rollouts.py)):
+4. **`GRPOBatcher`** ([rollouts.py](../src/continuum_eval/gym/rollouts.py)):
    - Collects $G$ grouped rollouts per `(regime, seed)`, computes verifiable group-normalized advantages $A_g = (R_g - \bar{R})/(\sigma_R + \epsilon)$, and exports ready-to-train GRPO/RLVR JSONL datasets.
 
-5. **Built-in Trainers** ([trainers.py](file:///Users/fool/Documents/playground/continuum-eval/src/continuum_eval/gym/trainers.py)):
+5. **Built-in Trainers** ([trainers.py](../src/continuum_eval/gym/trainers.py)):
    - `EvolutionaryGymTrainer`: fast pure-Python CPU hillclimber demonstrating verifiable generalization from procedural training regimes + `PartnerPool` onto held-out `commons_continual` evaluation & cross-play.
    - `LocalRFTGymTrainer`: local Apple Silicon MLX GRPO-filtered Rejection Fine-Tuning (RFT) trainer with stratified replay and `mlx_lm.lora` updates.
 
@@ -28,7 +52,7 @@
 
 ### 1. Fast CPU RL Hillclimb Demo (~2 seconds)
 ```bash
-python3 scripts/run_cli.py gym-train --mode cpu-cem --rounds 6 --seed 42
+python3 scripts/run_cli.py gym-train --mode cpu-cem --players 6 --rounds 6 --seed 42
 ```
 
 ### 2. Local MLX GRPO/RFT LoRA Training Loop
@@ -37,7 +61,7 @@ python3 scripts/run_cli.py gym-train --mode cpu-cem --rounds 6 --seed 42
 python3 scripts/run_cli.py gym-train \
   --mode mlx-rft \
   --model qwen2.5-1.5b-mlx \
-  --env commons_ledger \
+  --env commons_ledger --players 6 \
   --rounds 3 --num-groups 2 --group-size 4 --max-steps 8 --lora-iters 4
 
 # Or export GRPO JSONL rollouts only (for Verl / OpenRLHF / TRL / Tinker)

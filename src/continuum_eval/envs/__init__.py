@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Callable
 
-from continuum_eval.env import MultiAgentEnv
+from continuum_eval.env import MultiAgentEnv, player_count
 from continuum_eval.envs.commons_ledger import CommonsLedgerEnv
 from continuum_eval.envs.guild_relay import GuildRelayEnv
 from continuum_eval.envs.shared_dock import SharedDockEnv
@@ -23,6 +24,14 @@ def make_env(env_name: str) -> MultiAgentEnv:
     if env_name not in ENV_REGISTRY:
         raise KeyError(f"Unknown environment '{env_name}'. Available: {sorted(ENV_REGISTRY)}")
     return ENV_REGISTRY[env_name]()
+
+
+def with_player_count(regimes: list[RegimeSpec], num_agents: int) -> list[RegimeSpec]:
+    """Resize a curriculum without changing the worlds or the original specs."""
+    return [
+        replace(r, env_params={**r.env_params, "num_agents": player_count(r.env_name, num_agents)})
+        for r in regimes
+    ]
 
 
 def default_curricula() -> dict[str, list[RegimeSpec]]:

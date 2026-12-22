@@ -12,6 +12,7 @@ from continuum_eval.agents.local_policy import LocalModelAgent, PolicyTelemetry
 from continuum_eval.backends.base import LocalBackend
 from continuum_eval.backends.mlx_backend import MLXLocalBackend, MLXLoRAConsolidator, TrainRunner
 from continuum_eval.checkpoints import CheckpointLedger, PolicyRef
+from continuum_eval.env import seat_ids
 from continuum_eval.envs import make_env
 from continuum_eval.experiment_plan import (
     ExperimentArm,
@@ -209,7 +210,7 @@ def _run_probe_suite(
     }
 
     probe_env = make_env(regime.env_name)
-    agent_ids = probe_env.agent_ids()
+    agent_ids = seat_ids(regime)
 
     for ep_idx, sd in enumerate(seeds):
         priv = {aid: PersistentStore(f"eval_priv_{aid}", priv_budget) for aid in agent_ids}
@@ -387,8 +388,7 @@ def _run_single_arm(
         if arm.enable_updates:
             era_curve: list[float] = []
             era_trajs: list[EpisodeTrajectory] = []
-            env_probe = make_env(regime.env_name)
-            agent_ids = env_probe.agent_ids()
+            agent_ids = seat_ids(regime)
 
             for ep_idx, ep_seed in enumerate(plan.train_seeds_by_era[regime.era_id]):
                 priv = {aid: PersistentStore(f"train_priv_{aid}", priv_budget) for aid in agent_ids}
@@ -600,6 +600,7 @@ def _run_single_arm(
         storage_summary=storage_total,
     )
     eval_report = ContinualEvalReport(
+        num_agents=len(seat_ids(plan.train_regimes[0])),
         agent_name=f"{manifest.model_id}:{arm.arm_id}",
         curriculum_name=manifest.curriculum_name,
         architecture_tag=arm.arm_id,

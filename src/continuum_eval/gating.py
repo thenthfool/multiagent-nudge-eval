@@ -7,6 +7,7 @@ from typing import Any, Callable
 
 from continuum_eval.agent import Agent
 from continuum_eval.checkpoints import CheckpointLedger, PolicyRef
+from continuum_eval.env import seat_ids
 from continuum_eval.envs import make_env
 from continuum_eval.seeds import DEFAULT_SEED_POLICY, SeedPolicy
 from continuum_eval.storage import PersistentStore
@@ -166,8 +167,7 @@ class ConsolidationGate:
 
         for r_idx, regime in enumerate(self.probe_regimes):
             env = make_env(regime.env_name)
-            num_agents = int(regime.env_params.get("num_agents", 3))
-            aids = [f"agent_{i}" for i in range(num_agents)]
+            aids = seat_ids(regime)
             reg_scores: list[float] = []
             reg_comps: list[float] = []
 
