@@ -2,6 +2,8 @@
 
 The first milestone is a versioned Shared Dock suite that another person can rerun and rescore from recorded actions. Use that suite to test what survives a context reset. Then run a two-era experiment to measure what a bounded scratchpad contributes and what an updated policy retains with both scratchpads disabled. Use the existing continual harness, training gym, and environments. [Project roadmap](ROADMAP.md)
 
+For an extension to masked diffusion models, persistent per-agent LoRA, and federated continual learning, see [Continual learning with diffusion language models](DIFFUSION_CONTINUAL_LEARNING.md).
+
 ## Organize flock-flow around reproducible tasks
 
 RuneBench makes agents act through a game interface and scores their progress from the world state. Its account of long runtimes and noisy comparisons makes a case for small diagnostic tasks alongside longer rollouts. Harbor packages instructions, environments, and verifiers as versioned tasks. The Factorio Learning Environment demonstrates how a common environment interface and resumable runs can support longer agent experiments. [RuneBench](https://maxbittker.github.io/runebench/) · [Harbor tasks](https://docs.harborframework.com/tasks/overview) · [Factorio Learning Environment](https://jackhopkins.github.io/factorio-learning-environment/versions/0.3.0.html)
